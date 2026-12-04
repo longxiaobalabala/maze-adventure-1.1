@@ -21,5 +21,6 @@ GXX="g++.exe"
     -lopengl32 -lgdi32 -lwinmm -lshell32 -lws2_32 -lole32 -luuid \
     -o "$OUT/game.exe"
 
+rm -rf "$OUT/res"
 cp -r "$ROOT/res" "$OUT/res"
 echo "OK -> $OUT/game.exe"
