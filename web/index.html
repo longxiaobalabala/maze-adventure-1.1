@@ -1,0 +1,921 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>迷宫大冒险</title>
+  <script src="./tailwind.js"></script>
+</head>
+<body class="min-h-screen bg-slate-950 font-sans text-slate-100 antialiased">
+
+  <!-- qb:region:app-shell:start -->
+  <div id="app" class="min-h-screen" data-qb-region="app-shell">
+
+    <!-- qb:section:top-nav:start -->
+    <header class="sticky top-0 z-30 border-b border-slate-800/70 bg-slate-950/85 backdrop-blur" data-qb-section="top-nav">
+      <div class="mx-auto flex h-16 max-w-6xl items-center gap-4 px-5 sm:px-6">
+        <div class="flex items-center gap-3">
+          <span class="flex h-8 w-8 items-center justify-center rounded-lg border border-blue-500/40 bg-blue-500/10">
+            <span class="h-3 w-3 rounded-sm bg-blue-500"></span>
+          </span>
+          <div class="leading-tight">
+            <p class="text-sm font-semibold tracking-wide text-white">迷宫大冒险</p>
+            <p class="text-[10px] uppercase tracking-[0.22em] text-slate-500">Maze Adventure</p>
+          </div>
+          <span id="mode-badge" class="ml-1 rounded-md border border-blue-500/40 bg-blue-500/10 px-2 py-0.5 text-[10px] font-semibold tracking-[0.2em] text-blue-300">MENU</span>
+        </div>
+        <nav class="ml-auto flex items-center gap-1 text-xs text-slate-400 sm:text-sm">
+          <button type="button" data-action="open-settings" class="rounded-lg px-2.5 py-2 transition hover:bg-slate-800/70 hover:text-slate-100 sm:px-3">设置</button>
+          <button type="button" data-action="open-help" class="rounded-lg px-2.5 py-2 transition hover:bg-slate-800/70 hover:text-slate-100 sm:px-3">帮助</button>
+          <button type="button" data-action="feedback" class="rounded-lg px-2.5 py-2 transition hover:bg-slate-800/70 hover:text-slate-100 sm:px-3">反馈</button>
+        </nav>
+      </div>
+    </header>
+    <!-- qb:section:top-nav:end -->
+
+    <!-- qb:section:main-content:start -->
+    <main id="main-content" data-qb-section="main-content">
+
+      <!-- qb:section:menu-view:start -->
+      <section id="view-menu" data-qb-section="menu-view">
+        <div class="mx-auto max-w-6xl px-5 py-10 sm:px-6 md:py-16">
+          <div class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-center">
+
+            <div>
+              <div class="flex items-center gap-3 text-[11px] uppercase tracking-[0.3em] text-blue-400">
+                <span class="h-px w-8 bg-blue-500/60"></span> Maze Adventure
+              </div>
+              <h1 class="mt-5 text-4xl font-semibold tracking-tight text-white sm:text-5xl">迷宫大冒险</h1>
+              <p class="mt-4 max-w-md text-sm leading-relaxed text-slate-400">选一条路，穿过砖墙与草丛，绕开熔岩。抵达终点用的步数越少，成绩越好。</p>
+
+              <div id="diff-picker" class="mt-8 grid gap-3 sm:grid-cols-3">
+                <button type="button" data-action="pick-diff" data-diff="easy" class="group rounded-xl border border-slate-800 bg-slate-900/50 px-4 py-4 text-left transition hover:border-slate-700 hover:bg-slate-900 data-[active=true]:border-blue-500/70 data-[active=true]:bg-blue-500/10">
+                  <span class="block text-[10px] font-semibold uppercase tracking-[0.22em] text-slate-500 group-data-[active=true]:text-blue-300">Easy</span>
+                  <span class="mt-2 block text-base font-medium text-slate-100">简单</span>
+                  <span class="mt-1 block text-[11px] leading-relaxed text-slate-500">通道宽阔 · 熔岩少</span>
+                </button>
+                <button type="button" data-action="pick-diff" data-diff="medium" class="group rounded-xl border border-slate-800 bg-slate-900/50 px-4 py-4 text-left transition hover:border-slate-700 hover:bg-slate-900 data-[active=true]:border-blue-500/70 data-[active=true]:bg-blue-500/10">
+                  <span class="block text-[10px] font-semibold uppercase tracking-[0.22em] text-slate-500 group-data-[active=true]:text-blue-300">Medium</span>
+                  <span class="mt-2 block text-base font-medium text-slate-100">中等</span>
+                  <span class="mt-1 block text-[11px] leading-relaxed text-slate-500">弯道增多 · 熔岩适中</span>
+                </button>
+                <button type="button" data-action="pick-diff" data-diff="hard" class="group rounded-xl border border-slate-800 bg-slate-900/50 px-4 py-4 text-left transition hover:border-slate-700 hover:bg-slate-900 data-[active=true]:border-blue-500/70 data-[active=true]:bg-blue-500/10">
+                  <span class="block text-[10px] font-semibold uppercase tracking-[0.22em] text-slate-500 group-data-[active=true]:text-blue-300">Hard</span>
+                  <span class="mt-2 block text-base font-medium text-slate-100">困难</span>
+                  <span class="mt-1 block text-[11px] leading-relaxed text-slate-500">唯一通路 · 熔岩密集</span>
+                </button>
+              </div>
+
+              <div class="mt-6 flex flex-wrap items-center gap-3">
+                <button type="button" data-action="start" class="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-6 py-3 text-sm font-medium text-white shadow-lg shadow-blue-600/20 transition hover:bg-blue-700">
+                  开始挑战
+                  <span class="rounded-md bg-white/15 px-1.5 py-0.5 text-[10px] tracking-wide">Enter</span>
+                </button>
+                <button type="button" data-action="open-settings" class="rounded-xl border border-slate-800 px-5 py-3 text-sm text-slate-300 transition hover:border-slate-700 hover:text-white">参数设置</button>
+              </div>
+
+              <p class="mt-4 text-[11px] text-slate-600">← → 切换难度 · Enter / 空格开始</p>
+
+              <dl class="mt-8 grid max-w-md grid-cols-3 gap-4 border-t border-slate-800 pt-6 text-xs">
+                <div>
+                  <dt class="text-slate-500">最佳步数</dt>
+                  <dd id="menu-best" class="mt-1 text-lg font-medium tabular-nums text-slate-200">—</dd>
+                </div>
+                <div>
+                  <dt class="text-slate-500">地图编号</dt>
+                  <dd id="menu-map" class="mt-1 text-lg font-medium tabular-nums text-slate-200">#10 / 20</dd>
+                </div>
+                <div>
+                  <dt class="text-slate-500">当前难度</dt>
+                  <dd id="menu-diff" class="mt-1 text-lg font-medium text-slate-200">简单</dd>
+                </div>
+              </dl>
+            </div>
+
+            <div class="rounded-2xl border border-slate-800 bg-slate-900/40 p-3 sm:p-4">
+              <div class="mb-3 flex items-center justify-between px-1">
+                <p class="text-[10px] uppercase tracking-[0.22em] text-slate-500">Preview</p>
+                <p id="preview-tag" class="text-[11px] tabular-nums text-slate-500">#10 / 20</p>
+              </div>
+              <div class="overflow-hidden rounded-xl border border-slate-800 bg-slate-950 shadow-[0_0_90px_-40px_rgba(59,130,246,0.7)]">
+                <svg id="menu-svg" viewBox="0 0 20 20" class="block h-auto w-full" xmlns="http://www.w3.org/2000/svg"></svg>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </section>
+      <!-- qb:section:menu-view:end -->
+
+      <!-- qb:section:play-view:start -->
+      <section id="view-play" class="hidden" data-qb-section="play-view">
+        <div class="mx-auto max-w-6xl px-5 py-6 sm:px-6 md:py-10">
+          <div class="grid gap-5 lg:grid-cols-[minmax(0,1fr)_310px] lg:items-start">
+
+            <div class="rounded-2xl border border-slate-800 bg-slate-900/40 p-2.5 sm:p-3">
+              <div class="overflow-hidden rounded-xl border border-slate-800 bg-slate-950 shadow-[0_0_100px_-50px_rgba(59,130,246,0.8)]">
+                <svg id="play-svg" viewBox="0 0 20 20" class="block h-auto w-full" xmlns="http://www.w3.org/2000/svg"></svg>
+              </div>
+            </div>
+
+            <aside class="space-y-4">
+              <div class="rounded-2xl border border-slate-800 bg-slate-900/40 p-5">
+                <p class="text-[10px] uppercase tracking-[0.22em] text-slate-500">Steps</p>
+                <div class="mt-2 flex items-end gap-2">
+                  <span id="hud-steps" class="text-4xl font-semibold tabular-nums leading-none text-white">0</span>
+                  <span class="pb-0.5 text-xs text-slate-500">步</span>
+                  <span class="ml-auto pb-0.5 text-xs text-slate-500">最佳 <span id="hud-best" class="tabular-nums text-slate-300">—</span></span>
+                </div>
+                <div class="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                  <div id="hud-progress" class="h-full w-0 rounded-full bg-blue-500 transition-all duration-300"></div>
+                </div>
+                <div class="mt-4 grid grid-cols-2 gap-3 text-xs">
+                  <div>
+                    <p class="text-slate-500">当前难度</p>
+                    <p id="hud-diff" class="mt-1 font-medium text-slate-200">简单</p>
+                  </div>
+                  <div>
+                    <p class="text-slate-500">地图编号</p>
+                    <p id="hud-map" class="mt-1 font-medium tabular-nums text-slate-200">#10 / 20</p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="rounded-2xl border border-slate-800 bg-slate-900/40 p-5">
+                <div class="flex items-center justify-between">
+                  <p class="text-[10px] uppercase tracking-[0.22em] text-slate-500">Lava</p>
+                  <p id="hud-lava" class="text-sm font-medium tabular-nums text-slate-200">0 / 2</p>
+                </div>
+                <div id="hud-lava-dots" class="mt-3 flex gap-2">
+                  <span data-lava-dot="0" class="h-1.5 flex-1 rounded-full bg-slate-800"></span>
+                  <span data-lava-dot="1" class="h-1.5 flex-1 rounded-full bg-slate-800"></span>
+                </div>
+                <p class="mt-3 text-xs leading-relaxed text-slate-500">踩中两次熔岩判定失败。草丛会明显减速。</p>
+              </div>
+
+              <div class="rounded-2xl border border-slate-800 bg-slate-900/40 p-5">
+                <div class="flex items-center justify-between">
+                  <p class="text-[10px] uppercase tracking-[0.22em] text-slate-500">Move</p>
+                  <p class="text-[10px] tracking-wide text-slate-600">↑↓←→ / WASD</p>
+                </div>
+                <div class="mt-4 flex flex-col items-center gap-2">
+                  <button type="button" data-action="move" data-dir="up" class="h-11 w-14 rounded-xl border border-slate-800 bg-slate-800/60 text-slate-300 transition hover:border-blue-500/60 hover:bg-slate-800 hover:text-white">↑</button>
+                  <div class="flex gap-2">
+                    <button type="button" data-action="move" data-dir="left" class="h-11 w-14 rounded-xl border border-slate-800 bg-slate-800/60 text-slate-300 transition hover:border-blue-500/60 hover:bg-slate-800 hover:text-white">←</button>
+                    <button type="button" data-action="move" data-dir="down" class="h-11 w-14 rounded-xl border border-slate-800 bg-slate-800/60 text-slate-300 transition hover:border-blue-500/60 hover:bg-slate-800 hover:text-white">↓</button>
+                    <button type="button" data-action="move" data-dir="right" class="h-11 w-14 rounded-xl border border-slate-800 bg-slate-800/60 text-slate-300 transition hover:border-blue-500/60 hover:bg-slate-800 hover:text-white">→</button>
+                  </div>
+                </div>
+                <div class="mt-4 grid grid-cols-3 gap-2 text-[11px]">
+                  <button type="button" data-action="toggle-hint" class="rounded-lg border border-slate-800 px-2 py-2 text-slate-300 transition hover:border-blue-500/50 hover:text-white data-[active=true]:border-blue-500/60 data-[active=true]:bg-blue-500/10 data-[active=true]:text-blue-200">路径提示</button>
+                  <button type="button" data-action="reset" class="rounded-lg border border-slate-800 px-2 py-2 text-slate-300 transition hover:border-slate-700 hover:text-white">重置</button>
+                  <button type="button" data-action="open-settings" class="rounded-lg border border-slate-800 px-2 py-2 text-slate-300 transition hover:border-slate-700 hover:text-white">设置</button>
+                </div>
+              </div>
+            </aside>
+
+          </div>
+        </div>
+      </section>
+      <!-- qb:section:play-view:end -->
+
+    </main>
+    <!-- qb:section:main-content:end -->
+
+    <!-- qb:section:app-overlays:start -->
+    <div id="overlay-settings" class="fixed inset-0 z-40 flex hidden items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm" data-qb-section="app-overlays">
+      <div class="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-800 bg-slate-900 shadow-2xl">
+        <div class="flex items-start justify-between border-b border-slate-800 px-6 py-5">
+          <div>
+            <p class="text-[10px] uppercase tracking-[0.22em] text-blue-400">Settings</p>
+            <h2 class="mt-1 text-lg font-semibold text-white">参数与控制</h2>
+          </div>
+          <button type="button" data-action="close-settings" class="rounded-lg border border-slate-800 px-3 py-1.5 text-[11px] text-slate-400 transition hover:border-slate-700 hover:text-white">ESC 关闭</button>
+        </div>
+
+        <div class="divide-y divide-slate-800">
+          <div class="px-6 py-5">
+            <p class="text-[10px] uppercase tracking-[0.22em] text-slate-500">难度</p>
+            <div class="mt-3 grid grid-cols-3 gap-2">
+              <button type="button" data-action="pick-diff" data-diff="easy" class="rounded-lg border border-slate-800 py-2.5 text-xs text-slate-300 transition hover:border-slate-700 data-[active=true]:border-blue-500/70 data-[active=true]:bg-blue-500/10 data-[active=true]:text-blue-200">简单</button>
+              <button type="button" data-action="pick-diff" data-diff="medium" class="rounded-lg border border-slate-800 py-2.5 text-xs text-slate-300 transition hover:border-slate-700 data-[active=true]:border-blue-500/70 data-[active=true]:bg-blue-500/10 data-[active=true]:text-blue-200">中等</button>
+              <button type="button" data-action="pick-diff" data-diff="hard" class="rounded-lg border border-slate-800 py-2.5 text-xs text-slate-300 transition hover:border-slate-700 data-[active=true]:border-blue-500/70 data-[active=true]:bg-blue-500/10 data-[active=true]:text-blue-200">困难</button>
+            </div>
+          </div>
+
+          <div class="px-6 py-5">
+            <p class="text-[10px] uppercase tracking-[0.22em] text-slate-500">显示与操作</p>
+            <button type="button" data-action="toggle-hint" id="hint-switch" class="group mt-3 flex w-full items-center justify-between rounded-xl border border-slate-800 px-4 py-3 text-left text-sm text-slate-300 transition hover:border-slate-700" data-active="false">
+              <span>路径提示（T）</span>
+              <span class="relative h-5 w-9 rounded-full bg-slate-700 transition group-data-[active=true]:bg-blue-500">
+                <span class="absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white transition group-data-[active=true]:translate-x-4"></span>
+              </span>
+            </button>
+            <p class="mt-3 text-[11px] leading-relaxed text-slate-500">开启动后，地图上会用蓝色标出当前位置到终点的最短路线。</p>
+          </div>
+
+          <div class="px-6 py-5">
+            <p class="text-[10px] uppercase tracking-[0.22em] text-slate-500">结果演示</p>
+            <button type="button" data-action="demo-run" class="mt-3 w-full rounded-lg border border-blue-500/50 bg-blue-500/10 py-2.5 text-xs text-blue-200 transition hover:bg-blue-500/20">沿最短路线自动巡回</button>
+            <div class="mt-2 grid grid-cols-2 gap-2">
+              <button type="button" data-action="demo-win" class="rounded-lg border border-slate-800 py-2.5 text-xs text-slate-300 transition hover:border-emerald-600/60 hover:text-emerald-300">演示胜利</button>
+              <button type="button" data-action="demo-lose" class="rounded-lg border border-slate-800 py-2.5 text-xs text-slate-300 transition hover:border-red-500/60 hover:text-red-300">演示失败</button>
+            </div>
+          </div>
+
+          <div class="px-6 py-5">
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" data-action="restart" class="rounded-lg border border-slate-800 py-2.5 text-xs text-slate-300 transition hover:border-slate-700 hover:text-white">重新开始</button>
+              <button type="button" data-action="go-home" class="rounded-lg bg-blue-600 py-2.5 text-xs font-medium text-white transition hover:bg-blue-700">返回主菜单</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="overlay-help" class="fixed inset-0 z-40 flex hidden items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm">
+      <div class="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-2xl">
+        <div class="flex items-start justify-between">
+          <div>
+            <p class="text-[10px] uppercase tracking-[0.22em] text-blue-400">How to play</p>
+            <h2 class="mt-1 text-lg font-semibold text-white">玩法说明</h2>
+          </div>
+          <button type="button" data-action="close-help" class="rounded-lg border border-slate-800 px-3 py-1.5 text-[11px] text-slate-400 transition hover:border-slate-700 hover:text-white">关闭</button>
+        </div>
+        <ul class="mt-5 space-y-3 text-sm leading-relaxed text-slate-400">
+          <li class="flex gap-3"><span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-500"></span>方向键或 WASD 移动，走到右下角的金色菱形即通关。</li>
+          <li class="flex gap-3"><span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-red-500"></span>熔岩踩中一次计为失误，第二次直接判定失败。</li>
+          <li class="flex gap-3"><span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"></span>草丛会减速，步数消耗更多，绕开它成绩更好。</li>
+          <li class="flex gap-3"><span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500"></span>T 显示最短路线，R 回到起点，ESC 打开设置。</li>
+        </ul>
+      </div>
+    </div>
+
+    <div id="overlay-result" class="fixed inset-0 z-50 flex hidden items-center justify-center bg-slate-950/80 p-6 backdrop-blur-sm">
+      <div class="w-full max-w-sm rounded-2xl border border-slate-800 bg-slate-900 p-8 text-center shadow-2xl">
+        <span id="result-icon" class="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-blue-500/40 bg-blue-500/10">
+          <span class="h-3.5 w-3.5 rotate-45 rounded-sm bg-blue-500"></span>
+        </span>
+        <p id="result-title" class="mt-5 text-2xl font-semibold tracking-tight text-white">VICTORY</p>
+        <p id="result-sub" class="mt-2 text-sm text-slate-400">用 0 步抵达终点</p>
+        <div class="mt-6 grid gap-2">
+          <button type="button" data-action="result-again" class="flex items-center justify-center gap-2 rounded-xl bg-blue-600 py-3 text-sm font-medium text-white transition hover:bg-blue-700">
+            再玩一次 <span class="rounded-md bg-white/15 px-1.5 py-0.5 text-[10px]">Space</span>
+          </button>
+          <button type="button" data-action="result-home" class="rounded-xl border border-slate-800 py-3 text-sm text-slate-300 transition hover:border-slate-700 hover:text-white">返回主菜单</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast" class="pointer-events-none fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full border border-slate-700 bg-slate-900/95 px-4 py-2 text-xs text-slate-200 opacity-0 transition-opacity duration-200"></div>
+    <!-- qb:section:app-overlays:end -->
+
+  </div>
+  <!-- qb:region:app-shell:end -->
+
+  <script>
+    (function () {
+      var N = 20;
+      var BEST_KEY = 'maze.best.v1';
+
+      var DIFF = {
+        easy: { label: '简单', en: 'EASY', map: '#10 / 20', seed: 1010, loop: 16, grass: 16, lava: 6 },
+        medium: { label: '中等', en: 'MEDIUM', map: '#4 / 20', seed: 2024, loop: 8, grass: 24, lava: 12 },
+        hard: { label: '困难', en: 'HARD', map: '#17 / 20', seed: 3317, loop: 0, grass: 32, lava: 20 }
+      };
+
+      var DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+
+      var el = {
+        menu: document.getElementById('view-menu'),
+        play: document.getElementById('view-play'),
+        badge: document.getElementById('mode-badge'),
+        menuSvg: document.getElementById('menu-svg'),
+        playSvg: document.getElementById('play-svg'),
+        menuBest: document.getElementById('menu-best'),
+        menuMap: document.getElementById('menu-map'),
+        menuDiff: document.getElementById('menu-diff'),
+        previewTag: document.getElementById('preview-tag'),
+        hudSteps: document.getElementById('hud-steps'),
+        hudBest: document.getElementById('hud-best'),
+        hudDiff: document.getElementById('hud-diff'),
+        hudMap: document.getElementById('hud-map'),
+        hudLava: document.getElementById('hud-lava'),
+        hudProgress: document.getElementById('hud-progress'),
+        lavaDots: document.querySelectorAll('[data-lava-dot]'),
+        hintSwitch: document.getElementById('hint-switch'),
+        settings: document.getElementById('overlay-settings'),
+        help: document.getElementById('overlay-help'),
+        result: document.getElementById('overlay-result'),
+        resultTitle: document.getElementById('result-title'),
+        resultSub: document.getElementById('result-sub'),
+        resultIcon: document.getElementById('result-icon'),
+        toast: document.getElementById('toast')
+      };
+
+      var best = loadBest();
+      var state = {
+        view: 'menu',
+        diff: 'easy',
+        preview: null,
+        maze: null,
+        player: { x: 0, y: 0 },
+        steps: 0,
+        lava: 0,
+        trail: {},
+        hint: false,
+        hintPath: null,
+        result: null,
+        optimal: 0
+      };
+
+      /* ---------- 数据 ---------- */
+
+      function loadBest() {
+        var fresh = { v: 1, easy: null, medium: null, hard: null };
+        try {
+          var raw = localStorage.getItem(BEST_KEY);
+          if (!raw) return fresh;
+          var obj = JSON.parse(raw);
+          if (!obj || obj.v !== 1) return fresh;
+          ['easy', 'medium', 'hard'].forEach(function (k) {
+            var v = obj[k];
+            fresh[k] = (typeof v === 'number' && isFinite(v) && v > 0) ? Math.round(v) : null;
+          });
+          return fresh;
+        } catch (e) {
+          return fresh;
+        }
+      }
+
+      function saveBest() {
+        try { localStorage.setItem(BEST_KEY, JSON.stringify(best)); } catch (e) {}
+      }
+
+      function mulberry32(a) {
+        return function () {
+          a |= 0; a = a + 0x6D2B79F5 | 0;
+          var t = Math.imul(a ^ a >>> 15, 1 | a);
+          t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+          return ((t ^ t >>> 14) >>> 0) / 4294967296;
+        };
+      }
+
+      function shuffle(arr, rnd) {
+        for (var i = arr.length - 1; i > 0; i--) {
+          var j = Math.floor(rnd() * (i + 1));
+          var tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
+        }
+        return arr;
+      }
+
+      function buildMaze(diffKey) {
+        var cfg = DIFF[diffKey] || DIFF.easy;
+        var rnd = mulberry32(cfg.seed);
+        var cells = [];
+        var x, y, i;
+        for (y = 0; y < N; y++) {
+          var row = [];
+          for (x = 0; x < N; x++) row.push(1);
+          cells.push(row);
+        }
+
+        var seen = [];
+        for (y = 0; y < N; y++) { seen.push([]); for (x = 0; x < N; x++) seen[y].push(false); }
+
+        cells[0][0] = 0;
+        seen[0][0] = true;
+        var stack = [[0, 0]];
+        while (stack.length) {
+          var cur = stack[stack.length - 1];
+          var cx = cur[0], cy = cur[1];
+          var order = shuffle([[2, 0], [-2, 0], [0, 2], [0, -2]], rnd);
+          var moved = false;
+          for (i = 0; i < order.length; i++) {
+            var nx = cx + order[i][0];
+            var ny = cy + order[i][1];
+            if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue;
+            if (seen[ny][nx]) continue;
+            cells[cy + order[i][1] / 2][cx + order[i][0] / 2] = 0;
+            cells[ny][nx] = 0;
+            seen[ny][nx] = true;
+            stack.push([nx, ny]);
+            moved = true;
+            break;
+          }
+          if (!moved) stack.pop();
+        }
+
+        for (i = 0; i < cfg.loop; i++) {
+          var ax = 2 * Math.floor(rnd() * 10);
+          var ay = 2 * Math.floor(rnd() * 10);
+          var horiz = rnd() < 0.5;
+          var bx = horiz ? ax + 2 : ax;
+          var by = horiz ? ay : ay + 2;
+          if (bx >= N || by >= N) continue;
+          cells[ay][ax] = 0;
+          cells[by][bx] = 0;
+          cells[(ay + by) / 2][(ax + bx) / 2] = 0;
+        }
+
+        var start = { x: 0, y: 0 };
+        var end = { x: 18, y: 18 };
+        cells[end.y][end.x] = 0;
+
+        var pool = [];
+        for (y = 0; y < N; y++) {
+          for (x = 0; x < N; x++) {
+            if (cells[y][x] !== 0) continue;
+            if (x + y < 4) continue;
+            if (Math.abs(x - end.x) + Math.abs(y - end.y) < 3) continue;
+            pool.push([x, y]);
+          }
+        }
+        shuffle(pool, rnd);
+        var placedLava = 0;
+        for (i = 0; i < pool.length && placedLava < cfg.lava; i++) {
+          var lx = pool[i][0], ly = pool[i][1];
+          if (cells[ly][lx] !== 0) continue;
+          cells[ly][lx] = 3;
+          if (lavaCost(cells, N, start, end) > 1) { cells[ly][lx] = 0; continue; }
+          placedLava++;
+        }
+        var placedGrass = 0;
+        for (i = 0; i < pool.length && placedGrass < cfg.grass; i++) {
+          var gx = pool[i][0], gy = pool[i][1];
+          if (cells[gy][gx] !== 0) continue;
+          cells[gy][gx] = 2;
+          placedGrass++;
+        }
+
+        cells[start.y][start.x] = 0;
+        var maze = { size: N, cells: cells, start: start, end: end };
+        maze.optimal = Math.max(1, shortestPath(maze, start, end).length - 1);
+        return maze;
+      }
+
+      function shortestPath(maze, from, to) {
+        var size = maze.size;
+        var cells = maze.cells;
+        var startKey = from.y * size + from.x;
+        var endKey = to.y * size + to.x;
+        var seen = {};
+        var prev = {};
+        var queue = [startKey];
+        seen[startKey] = 1;
+        var head = 0;
+        while (head < queue.length) {
+          var cur = queue[head++];
+          if (cur === endKey) break;
+          var cx = cur % size;
+          var cy = (cur - cx) / size;
+          for (var d = 0; d < 4; d++) {
+            var nx = cx + [1, -1, 0, 0][d];
+            var ny = cy + [0, 0, 1, -1][d];
+            if (nx < 0 || ny < 0 || nx >= size || ny >= size) continue;
+            if (cells[ny][nx] === 1) continue;
+            var nk = ny * size + nx;
+            if (seen[nk]) continue;
+            seen[nk] = 1;
+            prev[nk] = cur;
+            queue.push(nk);
+          }
+        }
+        if (!seen[endKey]) return [];
+        var path = [];
+        var key = endKey;
+        while (true) {
+          var px = key % size;
+          var py = (key - px) / size;
+          path.push({ x: px, y: py });
+          if (key === startKey) break;
+          key = prev[key];
+          if (key === undefined) break;
+        }
+        return path.reverse();
+      }
+
+      function lavaCost(cells, size, from, to) {
+        var goal = to.y * size + to.x;
+        var reach = {};
+        var queue = [from.y * size + from.x];
+        reach[queue[0]] = 1;
+        var head = 0;
+        var dxs = [1, -1, 0, 0];
+        var dys = [0, 0, 1, -1];
+        while (head < queue.length) {
+          var cur = queue[head++];
+          var cx = cur % size, cy = (cur - cx) / size;
+          for (var d = 0; d < 4; d++) {
+            var nx = cx + dxs[d], ny = cy + dys[d];
+            if (nx < 0 || ny < 0 || nx >= size || ny >= size) continue;
+            if (cells[ny][nx] === 1 || cells[ny][nx] === 3) continue;
+            var nk = ny * size + nx;
+            if (reach[nk]) continue;
+            reach[nk] = 1;
+            queue.push(nk);
+          }
+        }
+        if (reach[goal]) return 0;
+        var starts = [];
+        var keys = Object.keys(reach);
+        for (var i = 0; i < keys.length; i++) {
+          var kx = keys[i] % size, ky = (keys[i] - kx) / size;
+          for (var j = 0; j < 4; j++) {
+            var sx = kx + dxs[j], sy = ky + dys[j];
+            if (sx < 0 || sy < 0 || sx >= size || sy >= size) continue;
+            if (cells[sy][sx] === 3) starts.push(sy * size + sx);
+          }
+        }
+        if (!starts.length) return 99;
+        var reach2 = {};
+        var head2 = 0;
+        for (i = 0; i < starts.length; i++) reach2[starts[i]] = 1;
+        while (head2 < starts.length) {
+          var c2 = starts[head2++];
+          var x2 = c2 % size, y2 = (c2 - x2) / size;
+          for (var m = 0; m < 4; m++) {
+            var n2x = x2 + dxs[m], n2y = y2 + dys[m];
+            if (n2x < 0 || n2y < 0 || n2x >= size || n2y >= size) continue;
+            if (cells[n2y][n2x] === 1 || cells[n2y][n2x] === 3) continue;
+            var k2 = n2y * size + n2x;
+            if (reach2[k2]) continue;
+            reach2[k2] = 1;
+            starts.push(k2);
+          }
+        }
+        return reach2[goal] ? 1 : 99;
+      }
+
+      /* ---------- 渲染 ---------- */
+
+      function renderMaze(svg, maze, opts) {
+        if (!svg || !maze) return;
+        opts = opts || {};
+        var uid = opts.uid || 'mz';
+        var size = maze.size;
+        var cells = maze.cells;
+        var out = [];
+        var x, y, t, i;
+
+        out.push('<defs>');
+        out.push('<pattern id="' + uid + '-brick" width="2" height="1" patternUnits="userSpaceOnUse">' +
+          '<rect width="2" height="1" fill="#9aa1a9"/>' +
+          '<path d="M0 .5H2M.5 0V.5M1.5 .5V1M0 1H2" stroke="#7d858f" stroke-width=".05" fill="none"/>' +
+          '</pattern>');
+        out.push('<pattern id="' + uid + '-sand" width="1" height="1" patternUnits="userSpaceOnUse">' +
+          '<rect width="1" height="1" fill="#eae1c6"/>' +
+          '<circle cx=".26" cy=".28" r=".05" fill="#d9cda9"/>' +
+          '<circle cx=".72" cy=".72" r=".04" fill="#d9cda9"/>' +
+          '</pattern>');
+        out.push('<pattern id="' + uid + '-grass" width="1" height="1" patternUnits="userSpaceOnUse">' +
+          '<rect width="1" height="1" fill="#3f7d3a"/>' +
+          '<circle cx=".3" cy=".26" r=".13" fill="#549e46"/>' +
+          '<circle cx=".72" cy=".66" r=".15" fill="#2f6a2f"/>' +
+          '</pattern>');
+        out.push('<pattern id="' + uid + '-lava" width="1" height="1" patternUnits="userSpaceOnUse">' +
+          '<rect width="1" height="1" fill="#b23a2e"/>' +
+          '<circle cx=".34" cy=".34" r=".14" fill="#e0663a"/>' +
+          '<circle cx=".72" cy=".68" r=".1" fill="#f2a24a"/>' +
+          '</pattern>');
+        out.push('</defs>');
+
+        out.push('<rect width="' + size + '" height="' + size + '" fill="url(#' + uid + '-brick)"/>');
+
+        for (y = 0; y < size; y++) {
+          for (x = 0; x < size; x++) {
+            t = cells[y][x];
+            if (t === 1) continue;
+            var fill = t === 2 ? 'grass' : t === 3 ? 'lava' : 'sand';
+            out.push('<rect x="' + x + '" y="' + y + '" width="1" height="1" fill="url(#' + uid + '-' + fill + ')"/>');
+          }
+        }
+
+        if (opts.trail) {
+          var keys = Object.keys(opts.trail);
+          for (i = 0; i < keys.length; i++) {
+            var tk = keys[i].split(',');
+            out.push('<rect x="' + tk[0] + '" y="' + tk[1] + '" width="1" height="1" fill="#2563eb" fill-opacity=".14"/>');
+          }
+        }
+
+        if (opts.hint && opts.hint.length) {
+          for (i = 0; i < opts.hint.length; i++) {
+            out.push('<rect x="' + opts.hint[i].x + '" y="' + opts.hint[i].y + '" width="1" height="1" fill="#3b82f6" fill-opacity=".3"/>');
+          }
+        }
+
+        out.push('<circle cx="' + (maze.start.x + 0.5) + '" cy="' + (maze.start.y + 0.5) + '" r=".3" fill="#f1f5f9" stroke="#2563eb" stroke-width=".11"/>');
+        out.push('<g transform="translate(' + (maze.end.x + 0.5) + ',' + (maze.end.y + 0.5) + ')">' +
+          '<rect x="-.27" y="-.27" width=".54" height=".54" transform="rotate(45)" fill="#eab308" stroke="#a16207" stroke-width=".06"/>' +
+          '<rect x="-.1" y="-.1" width=".2" height=".2" transform="rotate(45)" fill="#fef3c7"/>' +
+          '</g>');
+
+        if (opts.player) {
+          out.push('<circle cx="' + (opts.player.x + 0.5) + '" cy="' + (opts.player.y + 0.5) + '" r=".34" fill="#f8fafc" stroke="#2563eb" stroke-width=".12"/>');
+        }
+
+        svg.innerHTML = out.join('');
+      }
+
+      function refresh() {
+        var cfg = DIFF[state.diff];
+        el.menu.classList.toggle('hidden', state.view !== 'menu');
+        el.play.classList.toggle('hidden', state.view !== 'play');
+        el.badge.textContent = state.view === 'menu' ? 'MENU' : 'PLAY';
+
+        var buttons = document.querySelectorAll('[data-action="pick-diff"]');
+        for (var i = 0; i < buttons.length; i++) {
+          buttons[i].setAttribute('data-active', String(buttons[i].getAttribute('data-diff') === state.diff));
+        }
+
+        var hintButtons = document.querySelectorAll('[data-action="toggle-hint"]');
+        for (i = 0; i < hintButtons.length; i++) {
+          hintButtons[i].setAttribute('data-active', String(state.hint));
+        }
+
+        el.menuBest.textContent = best[state.diff] == null ? '—' : best[state.diff];
+        el.menuMap.textContent = cfg.map;
+        el.menuDiff.textContent = cfg.label;
+        el.previewTag.textContent = cfg.map;
+
+        el.hudDiff.textContent = cfg.label;
+        el.hudMap.textContent = cfg.map;
+        el.hudSteps.textContent = state.steps;
+        el.hudBest.textContent = best[state.diff] == null ? '—' : best[state.diff];
+        el.hudLava.textContent = state.lava + ' / 2';
+        for (i = 0; i < el.lavaDots.length; i++) {
+          el.lavaDots[i].className = 'h-1.5 flex-1 rounded-full ' + (i < state.lava ? 'bg-red-500' : 'bg-slate-800');
+        }
+        var pct = Math.min(100, Math.round(state.steps / Math.max(1, state.optimal) * 100));
+        el.hudProgress.style.width = pct + '%';
+
+        renderMaze(el.menuSvg, state.preview, { uid: 'mz-menu' });
+        renderMaze(el.playSvg, state.maze, {
+          uid: 'mz-play',
+          player: state.player,
+          trail: state.trail,
+          hint: state.hintPath
+        });
+
+        el.settings.classList.toggle('hidden', !el.settings.dataset.open);
+        el.help.classList.toggle('hidden', !el.help.dataset.open);
+        el.result.classList.toggle('hidden', !state.result);
+        if (state.result === 'win') {
+          el.resultTitle.textContent = 'VICTORY';
+          el.resultSub.textContent = '用 ' + state.steps + ' 步抵达终点';
+          el.resultIcon.className = 'mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-emerald-500/40 bg-emerald-500/10';
+          el.resultIcon.innerHTML = '<span class="h-3.5 w-3.5 rounded-sm bg-emerald-400"></span>';
+        } else if (state.result === 'lose') {
+          el.resultTitle.textContent = 'GAME OVER';
+          el.resultSub.textContent = '熔岩两次，路线重新规划吧';
+          el.resultIcon.className = 'mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-red-500/40 bg-red-500/10';
+          el.resultIcon.innerHTML = '<span class="h-3.5 w-3.5 rotate-45 rounded-sm bg-red-500"></span>';
+        }
+      }
+
+      /* ---------- 交互 ---------- */
+
+      var toastTimer = null;
+      function toast(msg) {
+        el.toast.textContent = msg;
+        el.toast.classList.remove('opacity-0');
+        el.toast.classList.add('opacity-100');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          el.toast.classList.remove('opacity-100');
+          el.toast.classList.add('opacity-0');
+        }, 1500);
+      }
+
+      function setDiff(key) {
+        if (!DIFF[key]) return;
+        state.diff = key;
+        state.preview = buildMaze(key);
+        if (state.view === 'play') startGame();
+        refresh();
+      }
+
+      function resetRun() {
+        if (!state.maze) state.maze = buildMaze(state.diff);
+        state.player = { x: state.maze.start.x, y: state.maze.start.y };
+        state.steps = 0;
+        state.lava = 0;
+        state.trail = {};
+        state.result = null;
+        state.hintPath = state.hint ? shortestPath(state.maze, state.player, state.maze.end) : null;
+      }
+
+      function startGame() {
+        state.maze = buildMaze(state.diff);
+        resetRun();
+        state.view = 'play';
+        el.settings.dataset.open = '';
+        el.help.dataset.open = '';
+        refresh();
+      }
+
+      function goHome() {
+        stopDemo();
+        state.view = 'menu';
+        state.result = null;
+        state.preview = state.preview || buildMaze(state.diff);
+        el.settings.dataset.open = '';
+        el.help.dataset.open = '';
+        refresh();
+      }
+
+      function move(dir, silent) {
+        if (state.result || !state.maze) return;
+        var d = DIRS[dir];
+        if (!d) return;
+        var nx = state.player.x + d[0];
+        var ny = state.player.y + d[1];
+        if (nx < 0 || ny < 0 || nx >= N || ny >= N) { if (!silent) toast('前方是砖墙'); return; }
+        var t = state.maze.cells[ny][nx];
+        if (t === 1) { if (!silent) toast('前方是砖墙'); return; }
+
+        state.player = { x: nx, y: ny };
+        state.trail[nx + ',' + ny] = true;
+        var cost = 1;
+        if (t === 2) {
+          cost = 2;
+          if (!silent) toast('草丛减速 +2 步');
+        } else if (t === 3) {
+          cost = 3;
+          state.lava += 1;
+          if (state.lava >= 2) {
+            state.steps += cost;
+            state.result = 'lose';
+            stopDemo();
+            refresh();
+            return;
+          }
+        }
+        state.steps += cost;
+
+        if (nx === state.maze.end.x && ny === state.maze.end.y) {
+          state.result = 'win';
+          if (best[state.diff] == null || state.steps < best[state.diff]) {
+            best[state.diff] = state.steps;
+            saveBest();
+          }
+          stopDemo();
+        }
+
+        state.hintPath = state.hint ? shortestPath(state.maze, state.player, state.maze.end) : null;
+        refresh();
+      }
+
+      var demo = null;
+      function stopDemo() {
+        if (demo) { clearInterval(demo); demo = null; }
+      }
+      function runDemo() {
+        stopDemo();
+        resetRun();
+        state.view = 'play';
+        el.settings.dataset.open = '';
+        var path = shortestPath(state.maze, state.maze.start, state.maze.end);
+        var idx = 1;
+        refresh();
+        if (!path.length) return;
+        demo = setInterval(function () {
+          if (idx >= path.length) { stopDemo(); return; }
+          var next = path[idx++];
+          var dx = next.x - state.player.x;
+          var dy = next.y - state.player.y;
+          var dir = dx > 0 ? 'right' : dx < 0 ? 'left' : dy > 0 ? 'down' : 'up';
+          state.player = { x: next.x, y: next.y };
+          state.trail[next.x + ',' + next.y] = true;
+          state.steps += 1;
+          if (next.x === state.maze.end.x && next.y === state.maze.end.y) {
+            state.result = 'win';
+            if (best[state.diff] == null || state.steps < best[state.diff]) {
+              best[state.diff] = state.steps;
+              saveBest();
+            }
+            stopDemo();
+          }
+          state.hintPath = state.hint ? path.slice(idx - 1) : null;
+          refresh();
+        }, 200);
+      }
+
+      function toggleHint() {
+        state.hint = !state.hint;
+        state.hintPath = state.hint && state.maze ? shortestPath(state.maze, state.player, state.maze.end) : null;
+        refresh();
+        toast(state.hint ? '已显示最短路线' : '已关闭路径提示');
+      }
+
+      el.app = document.getElementById('app');
+      el.app.addEventListener('click', function (event) {
+        var trigger = event.target.closest('[data-action]');
+        if (!trigger) return;
+        var action = trigger.getAttribute('data-action');
+
+        if (action === 'pick-diff') { setDiff(trigger.getAttribute('data-diff')); return; }
+        if (action === 'start') { startGame(); return; }
+        if (action === 'move') { move(trigger.getAttribute('data-dir')); return; }
+        if (action === 'reset' || action === 'restart') { stopDemo(); resetRun(); refresh(); toast('已回到起点'); return; }
+        if (action === 'toggle-hint') { toggleHint(); return; }
+        if (action === 'open-settings') { el.help.dataset.open = ''; el.settings.dataset.open = '1'; refresh(); return; }
+        if (action === 'close-settings') { el.settings.dataset.open = ''; refresh(); return; }
+        if (action === 'open-help') { el.settings.dataset.open = ''; el.help.dataset.open = '1'; refresh(); return; }
+        if (action === 'close-help') { el.help.dataset.open = ''; refresh(); return; }
+        if (action === 'demo-run') {
+          el.settings.dataset.open = '';
+          state.view = 'play';
+          runDemo();
+          return;
+        }
+        if (action === 'demo-win') {
+          el.settings.dataset.open = '';
+          state.view = 'play';
+          if (!state.maze) state.maze = buildMaze(state.diff);
+          if (!state.steps) state.steps = state.optimal;
+          state.result = 'win';
+          refresh();
+          return;
+        }
+        if (action === 'demo-lose') {
+          el.settings.dataset.open = '';
+          state.view = 'play';
+          if (!state.maze) state.maze = buildMaze(state.diff);
+          state.result = 'lose';
+          refresh();
+          return;
+        }
+        if (action === 'go-home') { goHome(); return; }
+        if (action === 'result-again') { state.result = null; resetRun(); refresh(); return; }
+        if (action === 'result-home') { goHome(); return; }
+        if (action === 'feedback') { toast('感谢反馈，我们会继续打磨细节'); return; }
+      });
+
+      el.settings.addEventListener('click', function (event) {
+        if (event.target === el.settings) { el.settings.dataset.open = ''; refresh(); }
+      });
+      el.help.addEventListener('click', function (event) {
+        if (event.target === el.help) { el.help.dataset.open = ''; refresh(); }
+      });
+
+      function onKey(event) {
+        var k = event.key;
+        if (state.result) {
+          if (k === ' ' || k === 'Enter') {
+            event.preventDefault();
+            state.result = null;
+            resetRun();
+            refresh();
+          }
+          return;
+        }
+        if (el.settings.dataset.open || el.help.dataset.open) {
+          if (k === 'Escape') {
+            el.settings.dataset.open = '';
+            el.help.dataset.open = '';
+            refresh();
+          }
+          return;
+        }
+        if (k === 'Escape') { el.settings.dataset.open = '1'; refresh(); return; }
+
+        if (state.view === 'menu') {
+          var order = ['easy', 'medium', 'hard'];
+          var idx = order.indexOf(state.diff);
+          if (k === 'ArrowLeft' || k === 'ArrowUp') { setDiff(order[(idx + 2) % 3]); }
+          if (k === 'ArrowRight' || k === 'ArrowDown') { setDiff(order[(idx + 1) % 3]); }
+          if (k === 'Enter' || k === ' ') { event.preventDefault(); startGame(); }
+          return;
+        }
+
+        if (k === 'r' || k === 'R') { stopDemo(); resetRun(); refresh(); return; }
+        if (k === 't' || k === 'T') { toggleHint(); return; }
+        if (k === 'ArrowUp' || k === 'w' || k === 'W') { event.preventDefault(); move('up'); }
+        else if (k === 'ArrowDown' || k === 's' || k === 'S') { event.preventDefault(); move('down'); }
+        else if (k === 'ArrowLeft' || k === 'a' || k === 'A') { event.preventDefault(); move('left'); }
+        else if (k === 'ArrowRight' || k === 'd' || k === 'D') { event.preventDefault(); move('right'); }
+      }
+
+      if (window.__mazeKeyHandler) {
+        document.removeEventListener('keydown', window.__mazeKeyHandler);
+      }
+      window.__mazeKeyHandler = onKey;
+      document.addEventListener('keydown', onKey);
+
+      if (window.__mazeDemo) {
+        clearInterval(window.__mazeDemo);
+        window.__mazeDemo = null;
+      }
+
+      el.settings.dataset.open = '';
+      el.help.dataset.open = '';
+      state.preview = buildMaze(state.diff);
+      state.maze = buildMaze(state.diff);
+      resetRun();
+      refresh();
+    })();
+  </script>
+</body>
+</html>
