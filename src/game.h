@@ -71,6 +71,9 @@ private:
     float cooldown = 0.0f;
     float cooldownMax = MOVE_PLAIN;
     bool lastStepSlow = false;
+    // 1.2.4：方向键高亮渐隐——松开方向键后延长 0.25 秒熄灭，避免闪眼
+    int glowDir = -1;
+    float glowTimer = 0.0f;
     int bestSteps[3] = {0, 0, 0};
 
     std::vector<std::pair<int, int>> trail;

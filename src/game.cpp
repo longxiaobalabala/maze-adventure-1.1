@@ -157,6 +157,15 @@ void Game::runDemo(float dt) {
 
 void Game::update(float dt) {
     if (toastTimer > 0.0f) toastTimer -= dt;
+
+    // 1.2.4：方向键高亮渐隐。按住时持续点亮并重置尾巴；松开后按剩余时间渐隐，
+    // 熄灭延长 KEY_GLOW_TAIL(0.25s)，避免瞬间熄灭闪眼。
+    if (scene == Scene::Play && !showSettings && !showHelp && !won && !lost && !demo) {
+        const int hd = heldDir();
+        if (hd >= 0) { glowDir = hd; glowTimer = KEY_GLOW_TAIL; }
+    }
+    if (glowTimer > 0.0f) glowTimer = std::max(0.0f, glowTimer - dt);
+
     // 鼠标物理像素 -> 逻辑坐标（渲染用 1.5 倍缩放矩阵）
     const Vector2 mouse{GetMouseX() / UI_SCALE, GetMouseY() / UI_SCALE};
     if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) handleClick(mouse);
@@ -377,11 +386,11 @@ void Game::drawMenu() {
         uiText(val.c_str(), bx[i], 606, 20, theme::T_TXT_2);
     }
 
-    // 1.2.3：预览区去掉 Preview / 编号 / 底部说明，面板贴合地图，原位置加「当前地图」
-    uiPanel(Rectangle{714, 84, 380, 428}, theme::T_PANEL, theme::T_BORDER, 16, 1);
-    uiText("当前地图", 724, 92, 13, theme::T_TXT_2);
-    uiPanel(Rectangle{724, 132, 360, 360}, theme::T_BG, theme::T_BORDER, 12, 1);
-    uiDrawMaze(preview[diff], 724, 132, 18, -1, -1, false, {}, {}, true);
+    // 1.2.4：预览区去掉地图图层下的无角边框，地图与「当前地图」字样整体略微放大
+    uiPanel(Rectangle{710, 84, 388, 436}, theme::T_PANEL, theme::T_BORDER, 16, 1);
+    uiText("当前地图", 722, 92, 16, theme::T_TXT_2);
+    // 地图 cell 18→19（360→380），紧贴面板、不再套一层描边边框
+    uiDrawMaze(preview[diff], 724, 132, 19, -1, -1, false, {}, {}, true);
 
     drawToast();
     if (showSettings) drawSettings();
@@ -427,18 +436,31 @@ void Game::drawPlay(float time) {
     uiPanel(Rectangle{sx, 416, sw, 288}, theme::T_PANEL, theme::T_BORDER, 16, 1);
     uiText("Move", sx + 20, 424, 11, theme::T_TXT_3);
     // 1.2.2：删除参考图1的「↑↓←→ / WASD」文字行；方向键改为 W/A/S/D 并居中
-    const int held = heldDir();
     const char* keys[4] = {"W", "A", "S", "D"};
     for (int d = 0; d < 4; ++d) {
         const Rectangle r = moveBtnRect(d);
         const bool hov = uiHover(r);
-        const bool active = (d == held);
-        // 按住方向键：按键变白、保留蓝色边框、字母变蓝
-        const Color bg = active ? Color{248, 250, 252, 255}
-                        : hov ? Color{44, 56, 76, 255} : theme::T_PANEL_2;
+        // 1.2.4：亮度降低 + 熄灭延长 0.25 秒。按住时满亮，松开后按剩余时间渐隐。
+        const bool active = (d == glowDir && glowTimer > 0.0f);
+        const float glow = active ? std::min(1.0f, glowTimer / KEY_GLOW_TAIL) : 0.0f;
+        const Color baseBg = hov ? Color{44, 56, 76, 255} : theme::T_PANEL_2;
+        // 高亮底色从纯白(248,250,252)降为柔和的浅蓝灰(196,208,224)，不再刺眼
+        const Color hotBg{196, 208, 224, 255};
+        const Color bg = active ? Color{
+            static_cast<unsigned char>(baseBg.r + (hotBg.r - baseBg.r) * glow),
+            static_cast<unsigned char>(baseBg.g + (hotBg.g - baseBg.g) * glow),
+            static_cast<unsigned char>(baseBg.b + (hotBg.b - baseBg.b) * glow), 255}
+                        : baseBg;
         const Color bd = (active || hov) ? theme::T_BLUE : theme::T_BORDER_HI;
-        const Color fg = active ? theme::T_BLUE : (hov ? theme::T_TXT : theme::T_TXT_2);
-        uiPanel(r, bg, bd, 10, active ? 3.0f : (hov ? 2.0f : 1.0f));
+        // 字母在高亮时随渐隐由蓝色过渡回常态色
+        const Color hotFg = theme::T_BLUE;
+        const Color idleFg = hov ? theme::T_TXT : theme::T_TXT_2;
+        const Color fg = active ? Color{
+            static_cast<unsigned char>(idleFg.r + (hotFg.r - idleFg.r) * glow),
+            static_cast<unsigned char>(idleFg.g + (hotFg.g - idleFg.g) * glow),
+            static_cast<unsigned char>(idleFg.b + (hotFg.b - idleFg.b) * glow), 255}
+                        : idleFg;
+        uiPanel(r, bg, bd, 10, active ? (2.0f + glow) : (hov ? 2.0f : 1.0f));
         uiText(keys[d], r.x + r.width / 2, r.y + r.height / 2, 20, fg, true, true);
     }
     // 1.2.2：底部只保留「路径提示 / 重置」，设置统一走右上角

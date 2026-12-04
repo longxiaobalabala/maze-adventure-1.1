@@ -28,3 +28,6 @@ constexpr int COST_LAVA  = 1000;
 // 行走速度：只用于按键移动手感，涉及草地时慢 10 倍
 constexpr float MOVE_PLAIN = 0.13f;
 constexpr float MOVE_GRASS = MOVE_PLAIN * 10.0f;
+
+// 1.2.4 版：方向键高亮松手后延长 0.25 秒熄灭
+constexpr float KEY_GLOW_TAIL = 0.25f;
