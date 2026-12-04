@@ -40,7 +40,14 @@ const char* const kGlyphs =
     "步抵达终点路线重新规划吧按空格键开始游戏准备就绪游戏胜利游戏失败"
     "普通地面墙草地熔岩起点终点历史最佳 progress steps lava move"
     "Maze AdventureMENUPLAYVICTORYGAMEOVEREASYMEDIUMHARD"
-    "EnterSpaceESCAPEUTF8试试看操作提示恭喜通关再接再厉";
+    "EnterSpaceESCAPEUTF8试试看操作提示恭喜通关再接再厉"
+    // 1.2.1：补全此前缺失、导致显示为问号的符号与字符
+    "↑↓←→·？！，。：；（）[]/-+*="
+    "新纪录！最佳步抵达终点难度提示开关已回到起点已重新开始"
+    "感谢反馈我们会继续打磨细节前方是砖墙"
+    "已显示最短路线已关闭路径提示打开设置"
+    "沿最短路线自动巡回演示失败准备就绪"
+    "普通地面墙草地熔岩起点终点历史最佳";
 
 std::vector<int> codepointsOf(const char* text) {
     std::set<int> uniq;

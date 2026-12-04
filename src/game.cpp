@@ -229,6 +229,9 @@ Rectangle Game::actionBtnRect(int i) const {
     return Rectangle{660 + i * 150, 520, 140, 40};
 }
 Rectangle Game::overlayBtnRect(int which) const {
+    // 1.2.1：帮助弹窗优先判定，避免在主菜单打开帮助时关闭按钮
+    // 错误地使用设置弹窗的按钮矩形（此前导致帮助弹窗关闭点不动）
+    if (showHelp) return Rectangle{744, 96, 60, 30};  // 帮助弹窗内部右上角关闭按钮
     if (showSettings || scene == Scene::Menu) {
         switch (which) {
             case 0: return Rectangle{346, 214, 140, 40};   // 简单
@@ -241,7 +244,6 @@ Rectangle Game::overlayBtnRect(int which) const {
             case 7: return Rectangle{686, 16, 120, 32};    // 关闭
         }
     }
-    if (showHelp) return Rectangle{806, 16, 90, 32};
     switch (which) {
         case 0: return Rectangle{436, 452, 280, 46};  // 再玩一次
         default: return Rectangle{436, 510, 280, 42}; // 返回主菜单
@@ -374,6 +376,12 @@ void Game::drawMenu() {
     uiDrawMaze(preview[diff], 724, 140, 18, -1, -1, false, {}, {}, true);
     uiText("↑↓←→ / WASD 移动   ·   T 路径提示", 724, 520, 12, theme::T_TXT_3);
     uiText("草地减速   ·   熔岩两次判负", 724, 544, 12, theme::T_TXT_3);
+
+    // 1.2.1 修复：主菜单下点击「帮助 / 设置 / 反馈」后也要绘制弹窗与 Toast，
+    // 此前这些只在 drawPlay() 里调用，导致菜单里点了没任何反应。
+    drawToast();
+    if (showSettings) drawSettings();
+    if (showHelp) drawHelp();
 }
 
 void Game::drawPlay(float time) {
