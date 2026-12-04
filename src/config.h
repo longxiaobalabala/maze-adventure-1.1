@@ -5,9 +5,10 @@
 constexpr int WEB_W  = 1152; // 窗口宽度（对齐 HTML 原型 max-w-6xl）
 constexpr int WEB_H  = 720;  // 窗口高度
 constexpr int TOP    = 64;   // 顶栏高度
-constexpr int TILE   = 28;   // 每格 28px（20 列 = 560px）
-constexpr int MAZE_X = 48;   // PLAY 场景迷宫左上角
-constexpr int MAZE_Y = 96;
+// 1.2.3：地图放大（每格 30px = 600px），为它腾出更大的展示空间
+constexpr int TILE   = 30;   // 每格 30px（20 列 = 600px）
+constexpr int MAZE_X = 20;   // PLAY 场景迷宫左上角
+constexpr int MAZE_Y = 80;
 constexpr int WIN_W  = WEB_W;   // 逻辑分辨率（布局坐标沿用此尺寸，勿改）
 constexpr int WIN_H  = WEB_H;
 

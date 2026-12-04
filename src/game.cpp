@@ -215,28 +215,28 @@ void Game::updatePlay(float dt) {
 // ==================== 按钮矩形 ====================
 
 Rectangle Game::diffCardRect(int i) const {
-    // 1.2.2：字号翻倍后卡片加高，三列仍落在左半区
+    // 1.2.3：左侧文字区整体上移，卡片随之上移
     const float w = 210, h = 124, gap = 8;
     const float x0 = 48;
-    return Rectangle{x0 + i * (w + gap), 304, w, h};
+    return Rectangle{x0 + i * (w + gap), 280, w, h};
 }
 Rectangle Game::startBtnRect() const {
-    // 1.2.2：删掉「参数设置」后，开始按钮移到左半区正中并加宽
-    return Rectangle{231, 448, 280, 64};
+    // 1.2.2：删掉「参数设置」后，开始按钮移到左半区正中并加宽；1.2.3 随文字区上移
+    return Rectangle{231, 424, 280, 64};
 }
 Rectangle Game::navBtnRect(int i) const { return Rectangle{float(860 + i * 92), 10, 86, 44}; }
 Rectangle Game::moveBtnRect(int dir) const {
-    // 1.2.2：方向键区在右信息栏中水平居中（栏 x=648..1104，中心 876）
+    // 1.2.3：右信息栏缩小（x=664..1104，中心 884），方向键区随之居中
     switch (dir) {
-        case 0: return Rectangle{838, 460, 76, 64};  // W 上
-        case 1: return Rectangle{754, 532, 76, 64};  // A 左
-        case 2: return Rectangle{838, 532, 76, 64};  // S 下
-        default:return Rectangle{922, 532, 76, 64};  // D 右
+        case 0: return Rectangle{846, 460, 76, 64};  // W 上
+        case 1: return Rectangle{762, 532, 76, 64};  // A 左
+        case 2: return Rectangle{846, 532, 76, 64};  // S 下
+        default:return Rectangle{930, 532, 76, 64};  // D 右
     }
 }
 Rectangle Game::actionBtnRect(int i) const {
-    // 1.2.2：只保留「路径提示 / 重置」两个按钮，居中排布
-    return Rectangle{float(670 + i * 216), 630, 196, 56};
+    // 1.2.3：右栏缩窄后底部两按钮重新居中（中心 884）
+    return Rectangle{float(678 + i * 216), 630, 196, 56};
 }
 Rectangle Game::overlayBtnRect(int which) const {
     // 1.2.1：帮助弹窗优先判定，避免在主菜单打开帮助时关闭按钮
@@ -317,14 +317,8 @@ void Game::handleClick(Vector2 mouse) {
 void Game::drawTopBar() {
     DrawRectangle(0, 0, WIN_W, TOP, theme::T_BG);
     DrawRectangle(0, TOP - 1, WIN_W, 1, theme::T_BORDER);
-    // 1.2.2：顶栏元素按 2 倍字号重新排布（高度仍为 64）
-    uiPanel(Rectangle{20, 10, 40, 40}, Color{30, 58, 95, 255}, theme::T_BLUE, 8, 1);
-    DrawRectangle(32, 22, 16, 16, theme::T_BLUE);
-    uiText("迷宫大冒险", 72, 6, 15, theme::T_TXT);
-    uiText("Maze Adventure", 72, 38, 10, theme::T_TXT_3);
-    const char* badge = scene == Scene::Menu ? "MENU" : "PLAY";
-    uiPanel(Rectangle{240, 10, 104, 44}, Color{30, 58, 95, 255}, theme::T_BLUE, 6, 1);
-    uiText(badge, 292, 32, 11, theme::T_BLUE_LT, true, true);
+    // 1.2.3：移除顶栏左侧的图标 + 游戏名 + MENU/PLAY 徽章（与左侧主标题重复），
+    // 顶栏只保留右侧的设置 / 帮助 / 反馈入口，画面更干净。
     const char* labels[3] = {"设置", "帮助", "反馈"};
     for (int i = 0; i < 3; ++i) {
         const Rectangle r = navBtnRect(i);
@@ -340,12 +334,10 @@ void Game::drawMenu() {
     DrawRectangle(0, 0, WIN_W, WIN_H, theme::T_BG);
     drawTopBar();
 
-    // 1.2.2：字号翻倍后重新排布左半区
-    uiText("MAZE ADVENTURE", 48, 78, 11, theme::T_BLUE);
-    DrawRectangle(48, 106, 30, 1, theme::T_BLUE);
-    uiText("迷宫大冒险", 48, 116, 44, theme::T_TXT);
-    uiText("选一条路，穿过砖墙与草丛，绕开熔岩。", 48, 218, 14, theme::T_TXT_2);
-    uiText("抵达终点用的步数越少，成绩越好。", 48, 252, 14, theme::T_TXT_2);
+    // 1.2.3：去掉冗余的英文副标题与横线，左侧主标题区整体上移并拉大行距
+    uiText("迷宫大冒险", 48, 76, 44, theme::T_TXT);
+    uiText("选一条路，穿过砖墙与草丛，绕开熔岩。", 48, 184, 14, theme::T_TXT_2);
+    uiText("抵达终点用的步数越少，成绩越好。", 48, 224, 14, theme::T_TXT_2);
 
     for (int i = 0; i < 3; ++i) {
         const Rectangle r = diffCardRect(i);
@@ -356,36 +348,40 @@ void Game::drawMenu() {
         if (hov && !active) { bg = Color{15, 23, 42, 255}; bd = theme::T_BORDER_HI; }
         else if (hov) { bg = Color{33, 63, 106, 255}; }
         uiPanel(r, bg, bd, 12, active || hov ? 2 : 1);
-        const char* en[3] = {"EASY", "MEDIUM", "HARD"};
-        uiText(en[i], r.x + 14, r.y + 8, 11, active ? theme::T_BLUE_LT : theme::T_TXT_3);
-        uiText(kPresets[i].label, r.x + 14, r.y + 36, 18,
+        // 1.2.3：去掉 EASY / MEDIUM / HARD 英文，中文标题上提
+        uiText(kPresets[i].label, r.x + 14, r.y + 12, 18,
                (active || hov) ? theme::T_TXT : theme::T_TXT_2);
-        uiText(kPresets[i].sub, r.x + 14, r.y + 88, 11, theme::T_TXT_3);
+        // 1.2.3：副标题拆成两行、去掉间隔号（字号 10 防止长文案溢出卡片）
+        const std::string sub(kPresets[i].sub);
+        const size_t nl = sub.find('\n');
+        if (nl != std::string::npos) {
+            uiText(sub.substr(0, nl).c_str(), r.x + 12, r.y + 60, 10, theme::T_TXT_3);
+            uiText(sub.substr(nl + 1).c_str(), r.x + 12, r.y + 86, 10, theme::T_TXT_3);
+        } else {
+            uiText(sub.c_str(), r.x + 12, r.y + 60, 10, theme::T_TXT_3);
+        }
         if (active) DrawCircle(r.x + r.width - 18, r.y + 18, 4, theme::T_BLUE);
     }
 
-    // 1.2.2：删掉与右上角重合的「参数设置」，开始按钮居中
+    // 1.2.2：删掉与右上角重合的「参数设置」，开始按钮居中；1.2.3 去掉英文 Enter 提示
     uiButton(startBtnRect(), "开始挑战", true, 15, true);
-    uiText("Enter", 523, 468, 10, Color{255, 255, 255, 200});
-    uiText("← → 切换难度 · 1 / 2 / 3 直选 · Enter 开始", 48, 532, 11, theme::T_TXT_3);
+    uiText("← → 切换难度 · 1 / 2 / 3 直选 · Enter 开始", 48, 524, 11, theme::T_TXT_3);
 
-    DrawRectangle(48, 570, 620, 1, theme::T_BORDER);
+    DrawRectangle(48, 562, 620, 1, theme::T_BORDER);
     const int bx[3] = {48, 256, 464};
     const char* bk[3] = {"最佳步数", "地图编号", "当前难度"};
     for (int i = 0; i < 3; ++i) {
-        uiText(bk[i], bx[i], 580, 12, theme::T_TXT_3);
+        uiText(bk[i], bx[i], 572, 12, theme::T_TXT_3);
         const std::string val = i == 0 ? (bestSteps[diff] ? std::to_string(bestSteps[diff]) : "—")
                               : i == 1 ? kPresets[diff].tag : kPresets[diff].label;
-        uiText(val.c_str(), bx[i], 614, 20, theme::T_TXT_2);
+        uiText(val.c_str(), bx[i], 606, 20, theme::T_TXT_2);
     }
 
-    uiPanel(Rectangle{704, 80, 400, 624}, theme::T_PANEL, theme::T_BORDER, 16, 1);
-    uiText("Preview", 724, 94, 11, theme::T_TXT_3);
-    uiText(kPresets[diff].tag, 1084, 94, 11, theme::T_TXT_3, true);
-    uiPanel(Rectangle{724, 128, 360, 360}, theme::T_BG, theme::T_BORDER, 12, 1);
-    uiDrawMaze(preview[diff], 724, 128, 18, -1, -1, false, {}, {}, true);
-    // 1.2.2：删除参考图1中的「↑↓←→ / WASD」提示行
-    uiText("草地减速 · 熔岩两次判负", 724, 506, 12, theme::T_TXT_3);
+    // 1.2.3：预览区去掉 Preview / 编号 / 底部说明，面板贴合地图，原位置加「当前地图」
+    uiPanel(Rectangle{714, 84, 380, 428}, theme::T_PANEL, theme::T_BORDER, 16, 1);
+    uiText("当前地图", 724, 92, 13, theme::T_TXT_2);
+    uiPanel(Rectangle{724, 132, 360, 360}, theme::T_BG, theme::T_BORDER, 12, 1);
+    uiDrawMaze(preview[diff], 724, 132, 18, -1, -1, false, {}, {}, true);
 
     drawToast();
     if (showSettings) drawSettings();
@@ -396,18 +392,18 @@ void Game::drawPlay(float time) {
     DrawRectangle(0, 0, WIN_W, WIN_H, theme::T_BG);
     drawTopBar();
 
-    uiPanel(Rectangle{24, 80, 608, 608}, theme::T_PANEL, theme::T_BORDER, 16, 1);
-    uiPanel(Rectangle{MAZE_X, MAZE_Y, 560, 560}, theme::T_BG, theme::T_BORDER, 10, 1);
+    // 1.2.3：去掉地图图层外的圆角大边框，地图直接放大展示
     std::vector<std::pair<int, int>> hint;
     if (showPath && !won && !lost) hint = bfsPath(maze, pr, pc);
     uiDrawMaze(maze, MAZE_X, MAZE_Y, TILE, pr, pc, true, trail, hint);
     if (lavaHits >= 1) {
         const float blink = 0.5f + 0.5f * std::sin(static_cast<float>(time) * 3.0f);
-        DrawRectangleLinesEx(Rectangle{MAZE_X - 3, MAZE_Y - 3, 566, 566}, 3,
+        DrawRectangleLinesEx(Rectangle{MAZE_X - 3, MAZE_Y - 3, TILE * 20 + 6.0f, TILE * 20 + 6.0f}, 3,
                              Fade(theme::T_RED, 0.25f + 0.25f * blink));
     }
 
-    const float sx = 648, sw = 456;
+    // 1.2.3：右栏缩窄，为地图腾出空间
+    const float sx = 664, sw = 440;
     // 1.2.2：字号翻倍，三块信息面板重新分配高度
     uiPanel(Rectangle{sx, 80, sw, 196}, theme::T_PANEL, theme::T_BORDER, 16, 1);
     uiText("Steps", sx + 20, 88, 11, theme::T_TXT_3);
