@@ -157,7 +157,8 @@ void Game::runDemo(float dt) {
 
 void Game::update(float dt) {
     if (toastTimer > 0.0f) toastTimer -= dt;
-    const Vector2 mouse{static_cast<float>(GetMouseX()), static_cast<float>(GetMouseY())};
+    // 鼠标物理像素 -> 逻辑坐标（渲染用 1.5 倍缩放矩阵）
+    const Vector2 mouse{GetMouseX() / UI_SCALE, GetMouseY() / UI_SCALE};
     if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) handleClick(mouse);
 
     // ESC 关闭弹窗 / 返回
@@ -316,8 +317,11 @@ void Game::drawTopBar() {
     const char* labels[3] = {"设置", "帮助", "反馈"};
     for (int i = 0; i < 3; ++i) {
         const Rectangle r = navBtnRect(i);
-        uiPanel(r, theme::T_PANEL, theme::T_BORDER, 8, 1);
-        uiText(labels[i], r.x + r.width / 2, r.y + r.height / 2, 13, theme::T_TXT_2, true, true);
+        const bool hov = uiHover(r);
+        uiPanel(r, hov ? Color{30, 41, 59, 255} : theme::T_PANEL,
+                hov ? theme::T_BORDER_HI : theme::T_BORDER, 8, hov ? 2 : 1);
+        uiText(labels[i], r.x + r.width / 2, r.y + r.height / 2, 13,
+               hov ? theme::T_TXT : theme::T_TXT_2, true, true);
     }
 }
 
@@ -334,11 +338,16 @@ void Game::drawMenu() {
     for (int i = 0; i < 3; ++i) {
         const Rectangle r = diffCardRect(i);
         const bool active = i == diff;
-        uiPanel(r, active ? Color{30, 58, 95, 255} : theme::T_PANEL,
-                active ? theme::T_BLUE : theme::T_BORDER, 12, active ? 2 : 1);
+        const bool hov = uiHover(r);
+        Color bg = active ? Color{30, 58, 95, 255} : theme::T_PANEL;
+        Color bd = active ? theme::T_BLUE : theme::T_BORDER;
+        if (hov && !active) { bg = Color{15, 23, 42, 255}; bd = theme::T_BORDER_HI; }
+        else if (hov) { bg = Color{33, 63, 106, 255}; }
+        uiPanel(r, bg, bd, 12, active || hov ? 2 : 1);
         const char* en[3] = {"EASY", "MEDIUM", "HARD"};
         uiText(en[i], r.x + 16, r.y + 12, 11, active ? theme::T_BLUE_LT : theme::T_TXT_3);
-        uiText(kPresets[i].label, r.x + 16, r.y + 32, 18, active ? theme::T_TXT : theme::T_TXT_2);
+        uiText(kPresets[i].label, r.x + 16, r.y + 32, 18,
+               (active || hov) ? theme::T_TXT : theme::T_TXT_2);
         uiText(kPresets[i].sub, r.x + 16, r.y + 64, 11, theme::T_TXT_3);
         if (active) DrawCircle(r.x + r.width - 18, r.y + 18, 4, theme::T_BLUE);
     }
@@ -406,9 +415,12 @@ void Game::drawPlay(float time) {
     uiText("↑↓←→ / WASD", sx + sw - 20, 364, 11, theme::T_TXT_3, true);
     for (int d = 0; d < 4; ++d) {
         const Rectangle r = moveBtnRect(d);
-        uiPanel(r, theme::T_PANEL_2, theme::T_BORDER_HI, 10, 1);
+        const bool hov = uiHover(r);
+        uiPanel(r, hov ? Color{44, 56, 76, 255} : theme::T_PANEL_2,
+                hov ? theme::T_BLUE : theme::T_BORDER_HI, 10, hov ? 2 : 1);
         const char* arrow[4] = {"↑", "←", "↓", "→"};
-        uiText(arrow[d], r.x + r.width / 2, r.y + r.height / 2, 20, theme::T_TXT_2, true, true);
+        uiText(arrow[d], r.x + r.width / 2, r.y + r.height / 2, 20,
+               hov ? theme::T_TXT : theme::T_TXT_2, true, true);
     }
     const char* acts[3] = {"路径提示", "重置", "设置"};
     for (int i = 0; i < 3; ++i)

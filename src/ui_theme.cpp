@@ -5,7 +5,24 @@
 #include <set>
 #include <string>
 
+#include "config.h"
+
 Font gUiFont{};
+
+namespace {
+bool gHoverAny = false;  // 本帧是否有任意可交互控件被悬停
+}
+
+void uiBeginHoverFrame() { gHoverAny = false; }
+void uiEndHoverFrame() {
+    SetMouseCursor(gHoverAny ? MOUSE_CURSOR_POINTING_HAND : MOUSE_CURSOR_ARROW);
+}
+bool uiHover(Rectangle r) {
+    // GetMouseX/Y 返回物理像素；布局是逻辑坐标，需按 UI_SCALE 反算
+    const Vector2 m{GetMouseX() / UI_SCALE, GetMouseY() / UI_SCALE};
+    if (CheckCollisionPointRec(m, r)) { gHoverAny = true; return true; }
+    return false;
+}
 
 namespace {
 // 需要覆盖的中文字符（UI 中所有会显示的汉字与符号）
@@ -46,12 +63,12 @@ std::vector<int> codepointsOf(const char* text) {
 
 void uiLoadFont() {
     std::vector<int> cps = codepointsOf(kGlyphs);
-    gUiFont = LoadFontEx("res/font.ttf", 40, cps.data(), static_cast<int>(cps.size()));
+    // 用 96px 生成字形图集：显示字号最大 44，缩小采样更锐利（对齐网页版清晰度）
+    gUiFont = LoadFontEx("res/font.ttf", 96, cps.data(), static_cast<int>(cps.size()));
     if (gUiFont.texture.id == 0) {
-        // 字体文件缺失时回退到 raylib 内置字体（仅英文）
         gUiFont = GetFontDefault();
     } else {
-        SetTextureFilter(gUiFont.texture, TEXTURE_FILTER_BILINEAR);
+        SetTextureFilter(gUiFont.texture, TEXTURE_FILTER_ANISOTROPIC_16X);
     }
 }
 
@@ -78,12 +95,22 @@ void uiPanel(Rectangle r, Color bg, Color border, float radius, float bw) {
 }
 
 void uiButton(Rectangle r, const char* label, bool active, int fontSize, bool filled) {
-    const Color bg = filled ? (active ? theme::T_BLUE_DK : theme::T_BLUE)
-                            : (active ? Color{30, 58, 95, 255} : theme::T_PANEL_2);
-    const Color bd = (active || filled) ? theme::T_BLUE : theme::T_BORDER_HI;
-    const Color fg = (active || filled) ? theme::T_TXT
-                                        : (filled ? theme::T_TXT : theme::T_TXT_2);
-    uiPanel(r, bg, bd, 11.0f, active || filled ? 2.0f : 1.0f);
+    const bool hov = uiHover(r);  // 网页版 hover 反馈
+    Color bg = filled ? (active ? theme::T_BLUE_DK : theme::T_BLUE)
+                      : (active ? Color{30, 58, 95, 255} : theme::T_PANEL_2);
+    Color bd = (active || filled) ? theme::T_BLUE : theme::T_BORDER_HI;
+    Color fg = (active || filled) ? theme::T_TXT : theme::T_TXT_2;
+    float bw = (active || filled) ? 2.0f : 1.0f;
+    if (hov) {
+        // hover:bg-blue-700 / hover:border-slate-700 / hover:text-white
+        if (filled)      bg = Color{29, 78, 216, 255};        // blue-700
+        else if (active) bg = Color{30, 64, 110, 255};
+        else             bg = Color{44, 56, 76, 255};         // slate-800
+        bd = filled ? theme::T_BLUE_LT : theme::T_BLUE;
+        fg = theme::T_TXT;
+        bw = 2.0f;
+    }
+    uiPanel(r, bg, bd, 11.0f, bw);
     uiText(label, r.x + r.width / 2.0f, r.y + r.height / 2.0f,
            fontSize, fg, true, true);
 }

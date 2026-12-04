@@ -36,6 +36,11 @@ static const Color T_MUTED    = {51, 65, 85, 255};
 void uiLoadFont();
 void uiUnloadFont();
 
+// 悬停状态（每帧 Begin/End 成对调用；检测使用逻辑坐标）
+void uiBeginHoverFrame();
+void uiEndHoverFrame();
+bool uiHover(Rectangle r);   // 鼠标是否在矩形内（逻辑坐标），并计入本帧 hover
+
 // 中文文本绘制（x,y 为左上角；centerX/centerY 为以该点为中心）
 void uiText(const char* s, float x, float y, int size, Color c,
             bool centerX = false, bool centerY = false);

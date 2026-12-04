@@ -8,8 +8,13 @@ constexpr int TOP    = 64;   // 顶栏高度
 constexpr int TILE   = 28;   // 每格 28px（20 列 = 560px）
 constexpr int MAZE_X = 48;   // PLAY 场景迷宫左上角
 constexpr int MAZE_Y = 96;
-constexpr int WIN_W  = WEB_W;
+constexpr int WIN_W  = WEB_W;   // 逻辑分辨率（布局坐标沿用此尺寸，勿改）
 constexpr int WIN_H  = WEB_H;
+
+// 1.2 版：窗口放大 1.5 倍（逻辑坐标不变，渲染时用缩放矩阵放大到物理窗口）
+constexpr float UI_SCALE = 1.5f;
+constexpr int   PHYS_W   = static_cast<int>(WEB_W * UI_SCALE);  // 1728
+constexpr int   PHYS_H   = static_cast<int>(WEB_H * UI_SCALE);  // 1080
 
 // 行走成本：只用于最短路径计算。普通 1，涉及草地 3，涉及熔岩 1000。
 constexpr int COST_PLAIN = 1;
