@@ -33,6 +33,7 @@ private:
     // ---- 更新 ----
     void updateMenu();
     void updatePlay(float dt);
+    int  heldDir() const;   // 当前按住的方向：0 上 1 左 2 下 3 右，-1 无
     void handleClick(Vector2 mouse);
 
     // ---- 绘制 ----
@@ -48,10 +49,9 @@ private:
     // ---- 按钮矩形 ----
     Rectangle diffCardRect(int i) const;
     Rectangle startBtnRect() const;
-    Rectangle settingsBtnRect() const;
     Rectangle navBtnRect(int i) const;         // 0 设置 1 帮助 2 反馈
-    Rectangle moveBtnRect(int dir) const;       // 0 上 1 左 2 下 3 右
-    Rectangle actionBtnRect(int i) const;       // 0 提示 1 重置 2 设置
+    Rectangle moveBtnRect(int dir) const;       // 0 W 1 A 2 S 3 D
+    Rectangle actionBtnRect(int i) const;       // 0 路径提示 1 重置
     Rectangle overlayBtnRect(int which) const;
 
     Maze preview[3];

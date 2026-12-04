@@ -13,6 +13,9 @@ constexpr int WIN_H  = WEB_H;
 
 // 1.2 版：窗口放大 1.5 倍（逻辑坐标不变，渲染时用缩放矩阵放大到物理窗口）
 constexpr float UI_SCALE = 1.5f;
+
+// 1.2.2 版：在 1.2.1 字号基础上整体放大 2 倍（布局坐标不变，由 uiText 统一换算）
+constexpr float UI_FONT_SCALE = 2.0f;
 constexpr int   PHYS_W   = static_cast<int>(WEB_W * UI_SCALE);  // 1728
 constexpr int   PHYS_H   = static_cast<int>(WEB_H * UI_SCALE);  // 1080
 

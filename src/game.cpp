@@ -191,62 +191,72 @@ void Game::updateMenu() {
     if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_SPACE)) startGame();
 }
 
+int Game::heldDir() const {
+    if (IsKeyDown(KEY_UP) || IsKeyDown('W')) return 0;
+    if (IsKeyDown(KEY_LEFT) || IsKeyDown('A')) return 1;
+    if (IsKeyDown(KEY_DOWN) || IsKeyDown('S')) return 2;
+    if (IsKeyDown(KEY_RIGHT) || IsKeyDown('D')) return 3;
+    return -1;
+}
+
 void Game::updatePlay(float dt) {
     if (IsKeyPressed('T')) toggleHint();
     if (IsKeyPressed('R')) { resetRun(); showToast("已回到起点"); }
     if (demo) return;
 
-    int dr = 0, dc = 0;
-    if (IsKeyDown(KEY_UP) || IsKeyDown('W')) dr = -1;
-    else if (IsKeyDown(KEY_DOWN) || IsKeyDown('S')) dr = 1;
-    else if (IsKeyDown(KEY_LEFT) || IsKeyDown('A')) dc = -1;
-    else if (IsKeyDown(KEY_RIGHT) || IsKeyDown('D')) dc = 1;
-    if (dr == 0 && dc == 0) { cooldown = 0.0f; return; }
+    const int dir = heldDir();
+    if (dir < 0) { cooldown = 0.0f; return; }
     cooldown -= dt;
     if (cooldown > 0.0f) return;
-    tryMove(dr, dc);
+    const int dr[4] = {-1, 0, 1, 0}, dc[4] = {0, -1, 0, 1};
+    tryMove(dr[dir], dc[dir]);
 }
 
 // ==================== 按钮矩形 ====================
 
 Rectangle Game::diffCardRect(int i) const {
-    const float w = 196, h = 92, gap = 14;
+    // 1.2.2：字号翻倍后卡片加高，三列仍落在左半区
+    const float w = 210, h = 124, gap = 8;
     const float x0 = 48;
-    return Rectangle{x0 + i * (w + gap), 286, w, h};
+    return Rectangle{x0 + i * (w + gap), 304, w, h};
 }
-Rectangle Game::startBtnRect() const { return Rectangle{48, 404, 196, 52}; }
-Rectangle Game::settingsBtnRect() const { return Rectangle{258, 404, 160, 52}; }
-Rectangle Game::navBtnRect(int i) const { return Rectangle{900 + i * 68, 16, 60, 32}; }
+Rectangle Game::startBtnRect() const {
+    // 1.2.2：删掉「参数设置」后，开始按钮移到左半区正中并加宽
+    return Rectangle{231, 448, 280, 64};
+}
+Rectangle Game::navBtnRect(int i) const { return Rectangle{float(860 + i * 92), 10, 86, 44}; }
 Rectangle Game::moveBtnRect(int dir) const {
+    // 1.2.2：方向键区在右信息栏中水平居中（栏 x=648..1104，中心 876）
     switch (dir) {
-        case 0: return Rectangle{744, 386, 52, 44};  // 上
-        case 1: return Rectangle{688, 434, 52, 44};  // 左
-        case 2: return Rectangle{744, 434, 52, 44};  // 下
-        default: return Rectangle{800, 434, 52, 44}; // 右
+        case 0: return Rectangle{838, 460, 76, 64};  // W 上
+        case 1: return Rectangle{754, 532, 76, 64};  // A 左
+        case 2: return Rectangle{838, 532, 76, 64};  // S 下
+        default:return Rectangle{922, 532, 76, 64};  // D 右
     }
 }
 Rectangle Game::actionBtnRect(int i) const {
-    return Rectangle{660 + i * 150, 520, 140, 40};
+    // 1.2.2：只保留「路径提示 / 重置」两个按钮，居中排布
+    return Rectangle{float(670 + i * 216), 630, 196, 56};
 }
 Rectangle Game::overlayBtnRect(int which) const {
     // 1.2.1：帮助弹窗优先判定，避免在主菜单打开帮助时关闭按钮
     // 错误地使用设置弹窗的按钮矩形（此前导致帮助弹窗关闭点不动）
-    if (showHelp) return Rectangle{744, 96, 60, 30};  // 帮助弹窗内部右上角关闭按钮
+    if (showHelp) return Rectangle{760, 88, 80, 48};  // 帮助弹窗内部右上角关闭按钮
     if (showSettings || scene == Scene::Menu) {
         switch (which) {
-            case 0: return Rectangle{346, 214, 140, 40};   // 简单
-            case 1: return Rectangle{506, 214, 140, 40};   // 中等
-            case 2: return Rectangle{666, 214, 140, 40};   // 困难
-            case 3: return Rectangle{346, 318, 460, 42};   // 路径提示
-            case 4: return Rectangle{346, 386, 220, 40};   // 自动巡回
-            case 5: return Rectangle{586, 386, 220, 40};   // 返回主页
-            case 6: return Rectangle{346, 452, 460, 40};   // 重新开始
-            case 7: return Rectangle{686, 16, 120, 32};    // 关闭
+            case 0: return Rectangle{300, 200, 172, 56};   // 简单
+            case 1: return Rectangle{488, 200, 172, 56};   // 中等
+            case 2: return Rectangle{676, 200, 172, 56};   // 困难
+            case 3: return Rectangle{300, 316, 548, 56};   // 路径提示
+            case 4: return Rectangle{300, 476, 268, 52};   // 自动巡回
+            case 5: return Rectangle{580, 476, 268, 52};   // 返回主页
+            case 6: return Rectangle{300, 544, 548, 52};   // 重新开始
+            case 7: return Rectangle{740, 60, 120, 48};    // 关闭
         }
     }
     switch (which) {
-        case 0: return Rectangle{436, 452, 280, 46};  // 再玩一次
-        default: return Rectangle{436, 510, 280, 42}; // 返回主菜单
+        case 0: return Rectangle{400, 440, 352, 60};  // 再玩一次
+        default:return Rectangle{400, 516, 352, 56}; // 返回主菜单
     }
 }
 
@@ -289,14 +299,12 @@ void Game::handleClick(Vector2 mouse) {
         for (int i = 0; i < 3; ++i)
             if (CheckCollisionPointRec(mouse, diffCardRect(i))) { setDiff(i); return; }
         if (CheckCollisionPointRec(mouse, startBtnRect())) { startGame(); return; }
-        if (CheckCollisionPointRec(mouse, settingsBtnRect())) { showSettings = true; return; }
         return;
     }
 
     // PLAY
     if (CheckCollisionPointRec(mouse, actionBtnRect(0))) { toggleHint(); return; }
     if (CheckCollisionPointRec(mouse, actionBtnRect(1))) { resetRun(); showToast("已回到起点"); return; }
-    if (CheckCollisionPointRec(mouse, actionBtnRect(2))) { showSettings = true; return; }
     const int dirs[4][2] = {{-1, 0}, {0, -1}, {1, 0}, {0, 1}};
     for (int d = 0; d < 4; ++d)
         if (CheckCollisionPointRec(mouse, moveBtnRect(d))) {
@@ -309,20 +317,21 @@ void Game::handleClick(Vector2 mouse) {
 void Game::drawTopBar() {
     DrawRectangle(0, 0, WIN_W, TOP, theme::T_BG);
     DrawRectangle(0, TOP - 1, WIN_W, 1, theme::T_BORDER);
-    uiPanel(Rectangle{48, 16, 32, 32}, Color{30, 58, 95, 255}, theme::T_BLUE, 8, 1);
-    DrawRectangle(60, 28, 9, 9, theme::T_BLUE);
-    uiText("迷宫大冒险", 92, 18, 15, theme::T_TXT);
-    uiText("Maze Adventure", 92, 38, 10, theme::T_TXT_3);
+    // 1.2.2：顶栏元素按 2 倍字号重新排布（高度仍为 64）
+    uiPanel(Rectangle{20, 10, 40, 40}, Color{30, 58, 95, 255}, theme::T_BLUE, 8, 1);
+    DrawRectangle(32, 22, 16, 16, theme::T_BLUE);
+    uiText("迷宫大冒险", 72, 6, 15, theme::T_TXT);
+    uiText("Maze Adventure", 72, 38, 10, theme::T_TXT_3);
     const char* badge = scene == Scene::Menu ? "MENU" : "PLAY";
-    uiPanel(Rectangle{226, 18, 62, 24}, Color{30, 58, 95, 255}, theme::T_BLUE, 6, 1);
-    uiText(badge, 257, 30, 11, theme::T_BLUE_LT, true, true);
+    uiPanel(Rectangle{240, 10, 104, 44}, Color{30, 58, 95, 255}, theme::T_BLUE, 6, 1);
+    uiText(badge, 292, 32, 11, theme::T_BLUE_LT, true, true);
     const char* labels[3] = {"设置", "帮助", "反馈"};
     for (int i = 0; i < 3; ++i) {
         const Rectangle r = navBtnRect(i);
         const bool hov = uiHover(r);
         uiPanel(r, hov ? Color{30, 41, 59, 255} : theme::T_PANEL,
                 hov ? theme::T_BORDER_HI : theme::T_BORDER, 8, hov ? 2 : 1);
-        uiText(labels[i], r.x + r.width / 2, r.y + r.height / 2, 13,
+        uiText(labels[i], r.x + r.width / 2, r.y + r.height / 2, 12,
                hov ? theme::T_TXT : theme::T_TXT_2, true, true);
     }
 }
@@ -331,11 +340,12 @@ void Game::drawMenu() {
     DrawRectangle(0, 0, WIN_W, WIN_H, theme::T_BG);
     drawTopBar();
 
-    uiText("MAZE ADVENTURE", 60, 100, 11, theme::T_BLUE);
-    DrawRectangle(48, 118, 30, 1, theme::T_BLUE);
-    uiText("迷宫大冒险", 48, 136, 44, theme::T_TXT);
-    uiText("选一条路，穿过砖墙与草丛，绕开熔岩。", 48, 206, 14, theme::T_TXT_2);
-    uiText("抵达终点用的步数越少，成绩越好。", 48, 230, 14, theme::T_TXT_2);
+    // 1.2.2：字号翻倍后重新排布左半区
+    uiText("MAZE ADVENTURE", 48, 78, 11, theme::T_BLUE);
+    DrawRectangle(48, 106, 30, 1, theme::T_BLUE);
+    uiText("迷宫大冒险", 48, 116, 44, theme::T_TXT);
+    uiText("选一条路，穿过砖墙与草丛，绕开熔岩。", 48, 218, 14, theme::T_TXT_2);
+    uiText("抵达终点用的步数越少，成绩越好。", 48, 252, 14, theme::T_TXT_2);
 
     for (int i = 0; i < 3; ++i) {
         const Rectangle r = diffCardRect(i);
@@ -347,38 +357,36 @@ void Game::drawMenu() {
         else if (hov) { bg = Color{33, 63, 106, 255}; }
         uiPanel(r, bg, bd, 12, active || hov ? 2 : 1);
         const char* en[3] = {"EASY", "MEDIUM", "HARD"};
-        uiText(en[i], r.x + 16, r.y + 12, 11, active ? theme::T_BLUE_LT : theme::T_TXT_3);
-        uiText(kPresets[i].label, r.x + 16, r.y + 32, 18,
+        uiText(en[i], r.x + 14, r.y + 8, 11, active ? theme::T_BLUE_LT : theme::T_TXT_3);
+        uiText(kPresets[i].label, r.x + 14, r.y + 36, 18,
                (active || hov) ? theme::T_TXT : theme::T_TXT_2);
-        uiText(kPresets[i].sub, r.x + 16, r.y + 64, 11, theme::T_TXT_3);
+        uiText(kPresets[i].sub, r.x + 14, r.y + 88, 11, theme::T_TXT_3);
         if (active) DrawCircle(r.x + r.width - 18, r.y + 18, 4, theme::T_BLUE);
     }
 
+    // 1.2.2：删掉与右上角重合的「参数设置」，开始按钮居中
     uiButton(startBtnRect(), "开始挑战", true, 15, true);
-    uiText("Enter", 224, 416, 10, Color{255, 255, 255, 200});
-    uiButton(settingsBtnRect(), "参数设置", false, 14);
-    uiText("← → 切换难度 · 1 / 2 / 3 直选 · Enter / 空格开始", 48, 476, 11, theme::T_TXT_3);
+    uiText("Enter", 523, 468, 10, Color{255, 255, 255, 200});
+    uiText("← → 切换难度 · 1 / 2 / 3 直选 · Enter 开始", 48, 532, 11, theme::T_TXT_3);
 
-    DrawRectangle(48, 506, 620, 1, theme::T_BORDER);
+    DrawRectangle(48, 570, 620, 1, theme::T_BORDER);
     const int bx[3] = {48, 256, 464};
     const char* bk[3] = {"最佳步数", "地图编号", "当前难度"};
     for (int i = 0; i < 3; ++i) {
-        uiText(bk[i], bx[i], 522, 12, theme::T_TXT_3);
+        uiText(bk[i], bx[i], 580, 12, theme::T_TXT_3);
         const std::string val = i == 0 ? (bestSteps[diff] ? std::to_string(bestSteps[diff]) : "—")
                               : i == 1 ? kPresets[diff].tag : kPresets[diff].label;
-        uiText(val.c_str(), bx[i], 546, 20, theme::T_TXT_2);
+        uiText(val.c_str(), bx[i], 614, 20, theme::T_TXT_2);
     }
 
-    uiPanel(Rectangle{704, 96, 400, 500}, theme::T_PANEL, theme::T_BORDER, 16, 1);
-    uiText("Preview", 724, 114, 11, theme::T_TXT_3);
-    uiText(kPresets[diff].tag, 1084, 114, 11, theme::T_TXT_3, true);
-    uiPanel(Rectangle{724, 140, 360, 360}, theme::T_BG, theme::T_BORDER, 12, 1);
-    uiDrawMaze(preview[diff], 724, 140, 18, -1, -1, false, {}, {}, true);
-    uiText("↑↓←→ / WASD 移动   ·   T 路径提示", 724, 520, 12, theme::T_TXT_3);
-    uiText("草地减速   ·   熔岩两次判负", 724, 544, 12, theme::T_TXT_3);
+    uiPanel(Rectangle{704, 80, 400, 624}, theme::T_PANEL, theme::T_BORDER, 16, 1);
+    uiText("Preview", 724, 94, 11, theme::T_TXT_3);
+    uiText(kPresets[diff].tag, 1084, 94, 11, theme::T_TXT_3, true);
+    uiPanel(Rectangle{724, 128, 360, 360}, theme::T_BG, theme::T_BORDER, 12, 1);
+    uiDrawMaze(preview[diff], 724, 128, 18, -1, -1, false, {}, {}, true);
+    // 1.2.2：删除参考图1中的「↑↓←→ / WASD」提示行
+    uiText("草地减速 · 熔岩两次判负", 724, 506, 12, theme::T_TXT_3);
 
-    // 1.2.1 修复：主菜单下点击「帮助 / 设置 / 反馈」后也要绘制弹窗与 Toast，
-    // 此前这些只在 drawPlay() 里调用，导致菜单里点了没任何反应。
     drawToast();
     if (showSettings) drawSettings();
     if (showHelp) drawHelp();
@@ -400,38 +408,46 @@ void Game::drawPlay(float time) {
     }
 
     const float sx = 648, sw = 456;
-    uiPanel(Rectangle{sx, 80, sw, 132}, theme::T_PANEL, theme::T_BORDER, 16, 1);
-    uiText("Steps", sx + 20, 96, 11, theme::T_TXT_3);
-    uiText(std::to_string(steps).c_str(), sx + 20, 112, 40, theme::T_TXT);
-    uiText("步", sx + 20 + uiTextWidth(std::to_string(steps).c_str(), 40) + 8, 138, 13, theme::T_TXT_3);
+    // 1.2.2：字号翻倍，三块信息面板重新分配高度
+    uiPanel(Rectangle{sx, 80, sw, 196}, theme::T_PANEL, theme::T_BORDER, 16, 1);
+    uiText("Steps", sx + 20, 88, 11, theme::T_TXT_3);
+    const std::string stepStr = std::to_string(steps);
+    uiText(stepStr.c_str(), sx + 20, 112, 40, theme::T_TXT);
+    uiText("步", sx + 20 + uiTextWidth(stepStr.c_str(), 40) + 8, 176, 13, theme::T_TXT_3);
     const std::string best = bestSteps[diff] ? std::to_string(bestSteps[diff]) : "—";
-    uiText(("最佳 " + best).c_str(), sx + sw - 20, 138, 13, theme::T_TXT_2, true);
-    uiProgress(Rectangle{sx + 20, 164, sw - 40, 8},
+    uiText(("最佳 " + best).c_str(), sx + sw - 20, 176, 13, theme::T_TXT_2, true);
+    uiProgress(Rectangle{sx + 20, 214, sw - 40, 10},
                static_cast<float>(steps) / static_cast<float>(std::max(1, optimal)), theme::T_BLUE);
-    uiText(kPresets[diff].label, sx + 20, 182, 12, theme::T_TXT_3);
-    uiText(kPresets[diff].tag, sx + sw - 20, 182, 12, theme::T_TXT_3, true);
+    uiText(kPresets[diff].label, sx + 20, 234, 11, theme::T_TXT_3);
+    uiText(kPresets[diff].tag, sx + sw - 20, 234, 11, theme::T_TXT_3, true);
 
-    uiPanel(Rectangle{sx, 224, sw, 112}, theme::T_PANEL, theme::T_BORDER, 16, 1);
-    uiText("Lava", sx + 20, 240, 11, theme::T_TXT_3);
-    uiText((std::to_string(lavaHits) + " / 2").c_str(), sx + sw - 20, 238, 16, theme::T_TXT_2, true);
+    uiPanel(Rectangle{sx, 286, sw, 120}, theme::T_PANEL, theme::T_BORDER, 16, 1);
+    uiText("Lava", sx + 20, 294, 11, theme::T_TXT_3);
+    uiText((std::to_string(lavaHits) + " / 2").c_str(), sx + sw - 20, 292, 16, theme::T_TXT_2, true);
     for (int i = 0; i < 2; ++i)
-        uiProgress(Rectangle{sx + 20 + i * 48, 270, 40, 7}, i < lavaHits ? 1.0f : 0.0f, theme::T_RED);
-    uiText("踩中两次熔岩判定失败。草丛会明显减速。", sx + 20, 292, 12, theme::T_TXT_3);
+        uiProgress(Rectangle{sx + 20 + i * 100, 336, 88, 12}, i < lavaHits ? 1.0f : 0.0f, theme::T_RED);
+    uiText("踩中两次熔岩判定失败。草丛会明显减速。", sx + 20, 358, 11, theme::T_TXT_3);
 
-    uiPanel(Rectangle{sx, 348, sw, 332}, theme::T_PANEL, theme::T_BORDER, 16, 1);
-    uiText("Move", sx + 20, 364, 11, theme::T_TXT_3);
-    uiText("↑↓←→ / WASD", sx + sw - 20, 364, 11, theme::T_TXT_3, true);
+    uiPanel(Rectangle{sx, 416, sw, 288}, theme::T_PANEL, theme::T_BORDER, 16, 1);
+    uiText("Move", sx + 20, 424, 11, theme::T_TXT_3);
+    // 1.2.2：删除参考图1的「↑↓←→ / WASD」文字行；方向键改为 W/A/S/D 并居中
+    const int held = heldDir();
+    const char* keys[4] = {"W", "A", "S", "D"};
     for (int d = 0; d < 4; ++d) {
         const Rectangle r = moveBtnRect(d);
         const bool hov = uiHover(r);
-        uiPanel(r, hov ? Color{44, 56, 76, 255} : theme::T_PANEL_2,
-                hov ? theme::T_BLUE : theme::T_BORDER_HI, 10, hov ? 2 : 1);
-        const char* arrow[4] = {"↑", "←", "↓", "→"};
-        uiText(arrow[d], r.x + r.width / 2, r.y + r.height / 2, 20,
-               hov ? theme::T_TXT : theme::T_TXT_2, true, true);
+        const bool active = (d == held);
+        // 按住方向键：按键变白、保留蓝色边框、字母变蓝
+        const Color bg = active ? Color{248, 250, 252, 255}
+                        : hov ? Color{44, 56, 76, 255} : theme::T_PANEL_2;
+        const Color bd = (active || hov) ? theme::T_BLUE : theme::T_BORDER_HI;
+        const Color fg = active ? theme::T_BLUE : (hov ? theme::T_TXT : theme::T_TXT_2);
+        uiPanel(r, bg, bd, 10, active ? 3.0f : (hov ? 2.0f : 1.0f));
+        uiText(keys[d], r.x + r.width / 2, r.y + r.height / 2, 20, fg, true, true);
     }
-    const char* acts[3] = {"路径提示", "重置", "设置"};
-    for (int i = 0; i < 3; ++i)
+    // 1.2.2：底部只保留「路径提示 / 重置」，设置统一走右上角
+    const char* acts[2] = {"路径提示", "重置"};
+    for (int i = 0; i < 2; ++i)
         uiButton(actionBtnRect(i), acts[i], i == 0 && showPath, 12);
 
     drawToast();
@@ -442,20 +458,20 @@ void Game::drawPlay(float time) {
 
 void Game::drawSettings() {
     DrawRectangle(0, 0, WIN_W, WIN_H, Color{2, 6, 23, 200});
-    uiPanel(Rectangle{326, 0, 500, 560}, theme::T_PANEL, theme::T_BORDER_HI, 16, 2);
-    uiText("SETTINGS", 346, 32, 11, theme::T_BLUE);
-    uiText("参数与控制", 346, 54, 22, theme::T_TXT);
+    uiPanel(Rectangle{276, 48, 600, 624}, theme::T_PANEL, theme::T_BORDER_HI, 16, 2);
+    uiText("SETTINGS", 300, 72, 11, theme::T_BLUE);
+    uiText("参数与控制", 300, 104, 22, theme::T_TXT);
     uiButton(overlayBtnRect(7), "ESC 关闭", false, 12);
 
-    uiText("难度", 346, 122, 12, theme::T_TXT_3);
+    uiText("难度", 300, 168, 12, theme::T_TXT_3);
     for (int i = 0; i < 3; ++i)
         uiButton(overlayBtnRect(i), kPresets[i].label, i == diff, 13);
 
-    uiText("显示与操作", 346, 228, 12, theme::T_TXT_3);
-    uiButton(overlayBtnRect(3), showPath ? "路径提示（开） T" : "路径提示（关） T", showPath, 13);
-    uiText("开启后，地图上会用蓝色标出当前位置到终点的最短路线。", 346, 372, 11, theme::T_TXT_3);
+    uiText("显示与操作", 300, 280, 12, theme::T_TXT_3);
+    uiButton(overlayBtnRect(3), showPath ? "路径提示（开） T" : "路径提示（关） T", showPath, 12);
+    uiText("开启后地图会用蓝色标出最短路线。", 300, 388, 11, theme::T_TXT_3);
 
-    uiText("演示", 346, 392, 12, theme::T_TXT_3);
+    uiText("演示", 300, 440, 12, theme::T_TXT_3);
     uiButton(overlayBtnRect(4), "沿最短路线自动巡回", false, 12);
     uiButton(overlayBtnRect(5), "返回主菜单", false, 12);
     uiButton(overlayBtnRect(6), "重新开始", false, 13);
@@ -463,51 +479,54 @@ void Game::drawSettings() {
 
 void Game::drawHelp() {
     DrawRectangle(0, 0, WIN_W, WIN_H, Color{2, 6, 23, 200});
-    uiPanel(Rectangle{336, 80, 480, 360}, theme::T_PANEL, theme::T_BORDER_HI, 16, 2);
-    uiText("How to play", 360, 108, 11, theme::T_BLUE);
-    uiText("玩法说明", 360, 130, 22, theme::T_TXT);
+    uiPanel(Rectangle{280, 48, 592, 624}, theme::T_PANEL, theme::T_BORDER_HI, 16, 2);
+    uiText("How to play", 304, 72, 11, theme::T_BLUE);
+    uiText("玩法说明", 304, 104, 22, theme::T_TXT);
     uiButton(overlayBtnRect(0), "关闭", false, 12);
-    const char* lines[4] = {
-        "方向键或 WASD 移动，走到右下角金色菱形即通关。",
-        "熔岩踩中一次计为失误，第二次直接判定失败。",
-        "草丛会减速，步数消耗更多，绕开它成绩更好。",
-        "T 显示最短路线，R 回到起点，ESC 打开设置。",
+    // 1.2.2：字号翻倍后拆成 6 行短句，避免超出弹窗
+    const char* lines[6] = {
+        "WASD 或方向键移动，抵达金色菱形通关。",
+        "熔岩踩中一次计失误，两次判定失败。",
+        "草丛会明显减速，步数消耗更多。",
+        "T 显示最短路线，R 回到起点。",
+        "ESC 关闭弹窗，右上角可打开设置。",
+        "步数越少成绩越好，试试更短路线。",
     };
-    for (int i = 0; i < 4; ++i) {
-        DrawCircle(364, 202 + i * 46, 3, theme::T_BLUE);
-        uiText(lines[i], 380, 194 + i * 46, 13, theme::T_TXT_2);
+    for (int i = 0; i < 6; ++i) {
+        DrawCircle(308, 205 + i * 76, 4, theme::T_BLUE);
+        uiText(lines[i], 326, 190 + i * 76, 13, theme::T_TXT_2);
     }
 }
 
 void Game::drawResult(float time) {
     DrawRectangle(0, 0, WIN_W, WIN_H, Color{2, 6, 23, 210});
-    uiPanel(Rectangle{406, 140, 340, 440}, theme::T_PANEL,
+    uiPanel(Rectangle{366, 96, 420, 528}, theme::T_PANEL,
             won ? theme::T_GREEN : theme::T_RED, 18, 2);
-    DrawCircle(576, 200, 24, won ? Color{16, 185, 129, 40} : Color{239, 68, 68, 40});
-    uiText(won ? "OK" : "X", 576, 200, 24, won ? theme::T_GREEN : theme::T_RED, true, true);
-    uiText(won ? "VICTORY" : "GAME OVER", 576, 262, 30, theme::T_TXT, true, true);
+    DrawCircle(576, 160, 28, won ? Color{16, 185, 129, 40} : Color{239, 68, 68, 40});
+    uiText(won ? "OK" : "X", 576, 160, 24, won ? theme::T_GREEN : theme::T_RED, true, true);
+    uiText(won ? "VICTORY" : "GAME OVER", 576, 232, 30, theme::T_TXT, true, true);
     uiText(won ? ("用 " + std::to_string(steps) + " 步抵达终点").c_str()
               : "熔岩两次，路线重新规划吧",
-           576, 308, 14, theme::T_TXT_2, true);
-    DrawRectangle(436, 342, 280, 1, theme::T_BORDER);
-    uiText("难度", 446, 358, 12, theme::T_TXT_3);
-    uiText(kPresets[diff].label, 446, 380, 16, theme::T_TXT_2);
-    uiText("步数", 606, 358, 12, theme::T_TXT_3);
-    uiText(std::to_string(steps).c_str(), 606, 380, 16, theme::T_TXT_2);
+           576, 300, 14, theme::T_TXT_2, true);
+    DrawRectangle(396, 346, 360, 1, theme::T_BORDER);
+    uiText("难度", 396, 362, 12, theme::T_TXT_3);
+    uiText(kPresets[diff].label, 396, 394, 16, theme::T_TXT_2);
+    uiText("步数", 576, 362, 12, theme::T_TXT_3);
+    uiText(std::to_string(steps).c_str(), 576, 394, 16, theme::T_TXT_2);
     uiButton(overlayBtnRect(0), "再玩一次  Space", true, 14, true);
     uiButton(overlayBtnRect(1), "返回主菜单", false, 13);
     const float blink = 0.55f + 0.45f * std::sin(static_cast<float>(time) * 4.0f);
     uiText(won ? "恭喜通关 · 试试更短路线" : "再接再厉 · 绕开熔岩",
-           576, 586, 11, Fade(theme::T_TXT_3, blink), true);
+           576, 592, 11, Fade(theme::T_TXT_3, blink), true);
 }
 
 void Game::drawToast() {
     if (toastTimer <= 0.0f || toast.empty()) return;
-    const float w = uiTextWidth(toast.c_str(), 13) + 32;
+    const float w = uiTextWidth(toast.c_str(), 13) + 40;
     const float a = std::min(1.0f, toastTimer * 3.0f);
-    const Rectangle r{WIN_W / 2 - w / 2, WIN_H - 60, w, 36};
+    const Rectangle r{WIN_W / 2 - w / 2, WIN_H - 80, w, 60};
     uiPanel(r, Fade(theme::T_PANEL_2, a), Fade(theme::T_BORDER_HI, a), 18, 1);
-    uiText(toast.c_str(), WIN_W / 2, WIN_H - 42, 13, Fade(theme::T_TXT, a), true, true);
+    uiText(toast.c_str(), WIN_W / 2, WIN_H - 50, 13, Fade(theme::T_TXT, a), true, true);
 }
 
 void Game::draw(float time) {

@@ -27,27 +27,8 @@ bool uiHover(Rectangle r) {
 namespace {
 // 需要覆盖的中文字符（UI 中所有会显示的汉字与符号）
 const char* const kGlyphs =
-    "迷宫大冒险简单中等困难开始挑战参数设置最佳步数地图编号当前难度"
-    "步最佳熔岩路径提示重置设置帮助反馈返回主菜单再玩一次胜利失败"
-    "玩法说明参数与控制显示与操作结果演示沿最短路线自动巡回演示胜利演示失败"
-    "重新开始关闭草丛减速踩中两次判定失败感谢我们会继续打磨细节"
-    "前方是砖墙已显示最短路线已关闭路径提示已回到起点"
-    "选一条路穿过砖墙与草丛绕开熔岩抵达终点用的步数越少成绩越好"
-    "通道宽阔熔岩少弯道增多熔岩适中唯一通路熔岩密集"
-    "方向键或移动走到右下角的金色菱形即通关"
-    "第一次计为失误第二次直接判定失败会减速步数消耗更多绕开它成绩更好"
-    "显示当前位置到终点的最短路线回到起点打开设置"
-    "步抵达终点路线重新规划吧按空格键开始游戏准备就绪游戏胜利游戏失败"
-    "普通地面墙草地熔岩起点终点历史最佳 progress steps lava move"
-    "Maze AdventureMENUPLAYVICTORYGAMEOVEREASYMEDIUMHARD"
-    "EnterSpaceESCAPEUTF8试试看操作提示恭喜通关再接再厉"
-    // 1.2.1：补全此前缺失、导致显示为问号的符号与字符
-    "↑↓←→·？！，。：；（）[]/-+*="
-    "新纪录！最佳步抵达终点难度提示开关已回到起点已重新开始"
-    "感谢反馈我们会继续打磨细节前方是砖墙"
-    "已显示最短路线已关闭路径提示打开设置"
-    "沿最短路线自动巡回演示失败准备就绪"
-    "普通地面墙草地熔岩起点终点历史最佳";
+    // 1.2.2：从全部界面文案自动收集，覆盖所有汉字与符号，杜绝问号
+    "·×—←↑→↓、。「」一三上下不与丛两个中为主二于互交人仍从以们件价任优会位住体作佳使依侧保信倍停像元先光免兜入全关内再冒准减出分切划列初删判利到制刻前副加动助势勿区半单卡印即历厉原参及反取变口句只可史右号合同后向否吧含启吸周命和哈唯喜回困围固图圆在地场坐块型域基墙增备复外多大失头好如始子字存它完定宫宽密寸对导小少尝就尺局层居屋屏展岩巡左已布希带帧帮常平并序应底度开弧弯弹强当录形径得心态思性总恭息悬意感慢戏成我或战所手打找技抵拆拟拢按挑换据掉排接控描提操收改放散数整文新方旋无时明是显普景晰暗更最有期未本机权束条板果某染标栏样格框档检模横次正此步母每氛水永汉沙没沿法流浅测消涉深清渲游源漂演灰点熔片版物状率玩环理生用由画留白的盖目直看矩短砖础确碎磨示离种科秒移程空穿窗符第等简算类粗素红纪纳线组细终结绕绘统继绩绪续绿缓编缩缺网置翻考者而耗聚胜能自致色节英草菜菱落蓝行补被装要覆规视觉角计认让设访证试该误说读调谢负败贴走起超越距路跳踩身轨转载较辑输辨边达过返进远迷迹退适逆选递通速逻道避部配采里重金钮铺锐错键长门闭问间阔队阵附除险随隔难集需非面页顶项题颜风飘飞饰馈高黑默鼠齐！（），：；？";
 
 std::vector<int> codepointsOf(const char* text) {
     std::set<int> uniq;
@@ -86,14 +67,16 @@ void uiUnloadFont() {
 void uiText(const char* s, float x, float y, int size, Color c,
             bool centerX, bool centerY) {
     if (!s) return;
-    const Vector2 m = MeasureTextEx(gUiFont, s, static_cast<float>(size), 1.0f);
-    float px = centerX ? x - m.x / 2.0f : x;
-    float py = centerY ? y - m.y / 2.0f : y;
-    DrawTextEx(gUiFont, s, Vector2{px, py}, static_cast<float>(size), 1.0f, c);
+    // 1.2.2：字号统一放大 2 倍；字体本身已换为思源黑体 Bold，无需模拟描边加粗
+    const float fs = static_cast<float>(size) * UI_FONT_SCALE;
+    const Vector2 m = MeasureTextEx(gUiFont, s, fs, 1.0f);
+    const float px = centerX ? x - m.x / 2.0f : x;
+    const float py = centerY ? y - m.y / 2.0f : y;
+    DrawTextEx(gUiFont, s, Vector2{px, py}, fs, 1.0f, c);
 }
 
 float uiTextWidth(const char* s, int size) {
-    return MeasureTextEx(gUiFont, s, static_cast<float>(size), 1.0f).x;
+    return MeasureTextEx(gUiFont, s, static_cast<float>(size) * UI_FONT_SCALE, 1.0f).x;
 }
 
 void uiPanel(Rectangle r, Color bg, Color border, float radius, float bw) {
