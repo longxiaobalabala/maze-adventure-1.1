@@ -1,0 +1,56 @@
+#pragma once
+
+#include <raylib.h>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "maze.h"
+
+// ---------- 「迷宫大冒险」深色科技风主题 ----------
+// 复刻 迷宫UI.zip/index.html 的视觉：slate 深色底 + blue 强调色 + 圆角卡片
+
+extern Font gUiFont;
+
+// 主题色板（对齐 Tailwind slate / blue）
+namespace theme {
+inline Color C(const Color& c) { return c; }
+static const Color T_BG       = {2, 6, 23, 255};    // slate-950
+static const Color T_PANEL    = {15, 23, 42, 255};  // slate-900
+static const Color T_PANEL_2  = {30, 41, 59, 255};  // slate-800
+static const Color T_BORDER   = {30, 41, 59, 255};
+static const Color T_BORDER_HI= {51, 65, 85, 255};  // slate-700
+static const Color T_TXT      = {248, 250, 252, 255};
+static const Color T_TXT_2    = {148, 163, 184, 255};  // slate-400
+static const Color T_TXT_3    = {100, 116, 139, 255};  // slate-500
+static const Color T_BLUE     = {59, 130, 246, 255};
+static const Color T_BLUE_DK  = {37, 99, 235, 255};
+static const Color T_BLUE_LT  = {147, 197, 253, 255};
+static const Color T_GREEN    = {16, 185, 129, 255};
+static const Color T_RED      = {239, 68, 68, 255};
+static const Color T_AMBER    = {234, 179, 8, 255};
+static const Color T_MUTED    = {51, 65, 85, 255};
+}  // namespace theme
+
+// 字体生命周期
+void uiLoadFont();
+void uiUnloadFont();
+
+// 中文文本绘制（x,y 为左上角；centerX/centerY 为以该点为中心）
+void uiText(const char* s, float x, float y, int size, Color c,
+            bool centerX = false, bool centerY = false);
+float uiTextWidth(const char* s, int size);
+
+// 圆角组件
+void uiPanel(Rectangle r, Color bg, Color border, float radius = 12.0f,
+             float bw = 1.0f);
+void uiButton(Rectangle r, const char* label, bool active = false,
+              int fontSize = 15, bool filled = false);
+void uiProgress(Rectangle r, float ratio, Color fill);
+
+// 迷宫网格（含地块配色、轨迹、最短路径、起点/终点/小人）
+void uiDrawMaze(const Maze& m, int x, int y, int cell,
+                int pr, int pc, bool showPlayer,
+                const std::vector<std::pair<int, int>>& trail,
+                const std::vector<std::pair<int, int>>& hint,
+                bool compact = false);
