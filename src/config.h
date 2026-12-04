@@ -1,0 +1,21 @@
+#pragma once
+
+// ---------- 窗口与格子尺寸 ----------
+// 1.1 版复刻「迷宫大冒险」深色科技风 UI：左侧迷宫 + 右侧信息栏
+constexpr int WEB_W  = 1152; // 窗口宽度（对齐 HTML 原型 max-w-6xl）
+constexpr int WEB_H  = 720;  // 窗口高度
+constexpr int TOP    = 64;   // 顶栏高度
+constexpr int TILE   = 28;   // 每格 28px（20 列 = 560px）
+constexpr int MAZE_X = 48;   // PLAY 场景迷宫左上角
+constexpr int MAZE_Y = 96;
+constexpr int WIN_W  = WEB_W;
+constexpr int WIN_H  = WEB_H;
+
+// 行走成本：只用于最短路径计算。普通 1，涉及草地 3，涉及熔岩 1000。
+constexpr int COST_PLAIN = 1;
+constexpr int COST_GRASS = 3;
+constexpr int COST_LAVA  = 1000;
+
+// 行走速度：只用于按键移动手感，涉及草地时慢 10 倍
+constexpr float MOVE_PLAIN = 0.13f;
+constexpr float MOVE_GRASS = MOVE_PLAIN * 10.0f;

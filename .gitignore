@@ -1,0 +1,6 @@
+# 编译中间产物
+*.o
+*.obj
+*.log
+# 本机截图
+screenshot.png
