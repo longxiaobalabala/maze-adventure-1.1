@@ -281,8 +281,8 @@ void Game::update(float dt) {
         }
     }
 
-    // 鼠标物理像素 -> 逻辑坐标（渲染用 1.5 倍缩放矩阵）
-    const Vector2 mouse{GetMouseX() / UI_SCALE, GetMouseY() / UI_SCALE};
+    // 鼠标物理像素 -> 逻辑坐标（1.2.7：走动态视口，全屏下同样准确）
+    const Vector2 mouse = uiMouseLogical();
     if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) handleClick(mouse);
 
     // ESC 关闭弹窗 / 返回
@@ -629,7 +629,7 @@ void Game::drawHelp() {
         "熔岩踩中一次计失误，两次判定失败。",
         "草丛会明显减速，步数消耗更多。",
         "T 显示最短路线，R 回到起点。",
-        "ESC 关闭弹窗，右上角可打开设置。",
+        "F11 切换全屏，ESC 关闭弹窗。",
         "步数越少成绩越好，试试更短路线。",
     };
     for (int i = 0; i < 6; ++i) {

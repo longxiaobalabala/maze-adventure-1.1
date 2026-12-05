@@ -11,6 +11,22 @@ Font gUiFont{};
 
 namespace {
 bool gHoverAny = false;  // 本帧是否有任意可交互控件被悬停
+// 1.2.7：动态视口（全屏/窗口自适应）
+float gViewScale = UI_SCALE;
+float gViewOffX = 0.0f;
+float gViewOffY = 0.0f;
+}
+
+void uiSetViewport(float scale, float offX, float offY) {
+    gViewScale = scale;
+    gViewOffX = offX;
+    gViewOffY = offY;
+}
+
+Vector2 uiMouseLogical() {
+    // 物理鼠标像素 -> 逻辑坐标：先减去居中黑边偏移，再按缩放反算
+    return Vector2{(GetMouseX() - gViewOffX) / gViewScale,
+                   (GetMouseY() - gViewOffY) / gViewScale};
 }
 
 void uiBeginHoverFrame() { gHoverAny = false; }
@@ -18,8 +34,7 @@ void uiEndHoverFrame() {
     SetMouseCursor(gHoverAny ? MOUSE_CURSOR_POINTING_HAND : MOUSE_CURSOR_ARROW);
 }
 bool uiHover(Rectangle r) {
-    // GetMouseX/Y 返回物理像素；布局是逻辑坐标，需按 UI_SCALE 反算
-    const Vector2 m{GetMouseX() / UI_SCALE, GetMouseY() / UI_SCALE};
+    const Vector2 m = uiMouseLogical();
     if (CheckCollisionPointRec(m, r)) { gHoverAny = true; return true; }
     return false;
 }
@@ -199,25 +214,22 @@ void uiDrawMaze(const Maze& m, int x, int y, int cell,
             }
         }
     }
-    // 走过的轨迹（蓝 14%）与最短路径提示（蓝 30%）跟随渐变
+    // 1.2.7：去掉人物走过的蓝色轨迹；最短路径提示（蓝 30%）保留，跟随渐变
     if (a > 0.0f) {
-        for (const auto& p : trail) {
-            DrawRectangle(x + p.second * cell + 2, y + p.first * cell + 2,
-                          cell - 4, cell - 4, Fade(Color{37, 99, 235, 45}, a));
-        }
         for (const auto& p : hint) {
             DrawRectangle(x + p.second * cell + 2, y + p.first * cell + 2,
                           cell - 4, cell - 4, Fade(Color{59, 130, 246, 90}, a));
         }
     }
+    (void)trail;  // 1.2.7：保留接口，轨迹不再绘制
     // 1.2.6 玩家精灵：character.png 144x192 实际是 4 行 x 3 列、每帧 48x48
     //   行 = 朝向：0 正面/朝下、1 左、2 右、3 背面/朝上
     //   列 = 走路动画 3 帧（原地踏步：抬脚 → 落脚 → 另一脚）
     //   注意：此前误按 4 列(36x48)切分，导致人物被错位切掉半边、动画像整体滚动。
     if (showPlayer && a > 0.0f) {
         const float cx = static_cast<float>(x + pc * cell + cell / 2);
-        // 脚底落在方块正中央（而非贴格底），人物整体上移半格
-        const float footY = static_cast<float>(y + pr * cell + cell / 2);
+        // 脚底落在方块正中央；1.2.7：整体下移 HERO_FOOT_DY，人物不再显得偏高
+        const float footY = static_cast<float>(y + pr * cell + cell / 2) + HERO_FOOT_DY;
         // 脚底透明光圈：两层柔和浅蓝椭圆，便于在贴图地面上辨认人物
         if (a > 0.0f) {
             DrawEllipse(cx, footY, cell * 0.40f, cell * 0.16f,

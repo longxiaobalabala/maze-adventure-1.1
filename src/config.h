@@ -36,6 +36,9 @@ constexpr float KEY_GLOW_TAIL = 0.25f;
 constexpr float WALK_FRAME_SEC = 0.15f;
 constexpr int   WALK_FRAMES    = 3;
 
+// 1.2.7 版：人物脚底相对格子中心的垂直偏移（正值=下移，让高个子人物落回地面感）
+constexpr float HERO_FOOT_DY   = 3.0f;
+
 // 1.2.5 版：主菜单地图轮换节奏（1.2.6 停留延长到 5 秒）
 constexpr int   MAPS_PER_DIFF = 5;       // 每个难度的地图数量（maps/<key>_1..5.txt）
 constexpr float MAP_HOLD_SEC = 5.0f;     // 每张地图停留 5 秒（编号与迷宫共同停留）

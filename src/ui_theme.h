@@ -36,6 +36,11 @@ static const Color T_MUTED    = {51, 65, 85, 255};
 void uiLoadFont();
 void uiUnloadFont();
 
+// 1.2.7：全屏/窗口自适应视口。main 每帧按当前屏幕尺寸设置缩放与居中偏移；
+// 窗口模式(1728x1080)时 scale=UI_SCALE、偏移=0，与旧版行为一致。
+void uiSetViewport(float scale, float offX, float offY);
+Vector2 uiMouseLogical();    // 物理鼠标像素 -> 逻辑坐标（全屏下同样准确）
+
 // 悬停状态（每帧 Begin/End 成对调用；检测使用逻辑坐标）
 void uiBeginHoverFrame();
 void uiEndHoverFrame();
