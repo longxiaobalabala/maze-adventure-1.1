@@ -18,6 +18,9 @@ public:
     Game();
     void update(float dt);
     void draw(float time);
+    // 1.2.8：当前背景色（供全屏清屏使用，保证留黑边区域也与主题一致）
+    Color currentBg() const { return bgColor; }
+    bool bgIsLight() const { return bgLight; }
 
 private:
     // ---- 状态切换 ----
@@ -93,6 +96,17 @@ private:
     int  heroFrame = 0;      // 0..3 走路动画帧（0/2 站立、1/3 迈步）
     float heroAnimTimer = 0.0f;
     bool heroWalking = false;
+
+    // 1.2.8：动态背景色渐变状态
+    Color bgColor{2, 6, 23, 255};   // 当前渐变得到的背景色
+    Color bgFrom{2, 6, 23, 255};    // 渐变起点
+    Color bgTo{2, 6, 23, 255};      // 渐变目标
+    float bgBlend = 1.0f;           // 0..1 渐变进度
+    bool  bgLight = false;          // 当前背景是否为浅色（决定背景上文字用深/浅）
+    void  refreshBgTarget();        // 按当前难度+地图重设渐变目标
+    void  updateBackground(float dt);
+    static Color bgColorFor(int d, int mapIdx);
+    static bool  isLightColor(Color c);
 
     int bestSteps[3] = {0, 0, 0};
 

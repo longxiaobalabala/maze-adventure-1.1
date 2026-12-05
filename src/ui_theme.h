@@ -55,7 +55,8 @@ float uiTextWidth(const char* s, int size);
 void uiPanel(Rectangle r, Color bg, Color border, float radius = 12.0f,
              float bw = 1.0f);
 void uiButton(Rectangle r, const char* label, bool active = false,
-              int fontSize = 15, bool filled = false);
+              int fontSize = 15, bool filled = false, bool lightTheme = false,
+              Color themeBg = Color{2, 6, 23, 255});
 void uiProgress(Rectangle r, float ratio, Color fill);
 
 // 迷宫网格（1.2.5：地块/玩家改用 PNG 贴图；alpha 用于地图轮换淡入淡出）

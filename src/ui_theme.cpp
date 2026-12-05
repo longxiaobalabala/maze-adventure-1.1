@@ -101,21 +101,61 @@ void uiPanel(Rectangle r, Color bg, Color border, float radius, float bw) {
     if (bw > 0.0f) DrawRectangleRoundedLinesEx(r, radius / 40.0f, 8, bw, border);
 }
 
-void uiButton(Rectangle r, const char* label, bool active, int fontSize, bool filled) {
+namespace {
+// 1.2.8：按钮配色从传入的背景派生同色系，深/浅两套按连续明暗权重混合，
+// 背景渐变时按钮颜色平滑过渡，不会因布尔阈值翻转而硬跳。
+float uiLerpF(float a, float b, float t) { return a + (b - a) * std::max(0.0f, std::min(1.0f, t)); }
+Color uiLerp(Color a, Color b, float t) {
+    t = std::max(0.0f, std::min(1.0f, t));
+    return Color{static_cast<unsigned char>(a.r + (b.r - a.r) * t),
+                 static_cast<unsigned char>(a.g + (b.g - a.g) * t),
+                 static_cast<unsigned char>(a.b + (b.b - a.b) * t), 255};
+}
+float uiLightness(Color c) {
+    const float lum = (0.299f * c.r + 0.587f * c.g + 0.114f * c.b) / 255.0f;
+    float t = std::max(0.0f, std::min(1.0f, (lum - 0.40f) / 0.35f));
+    return t * t * (3.0f - 2.0f * t);
+}
+}  // namespace
+
+void uiButton(Rectangle r, const char* label, bool active, int fontSize,
+              bool filled, bool lightTheme, Color themeBg) {
     const bool hov = uiHover(r);  // 网页版 hover 反馈
-    Color bg = filled ? (active ? theme::T_BLUE_DK : theme::T_BLUE)
-                      : (active ? Color{30, 58, 95, 255} : theme::T_PANEL_2);
-    Color bd = (active || filled) ? theme::T_BLUE : theme::T_BORDER_HI;
-    Color fg = (active || filled) ? theme::T_TXT : theme::T_TXT_2;
-    float bw = (active || filled) ? 2.0f : 1.0f;
-    if (hov) {
-        // hover:bg-blue-700 / hover:border-slate-700 / hover:text-white
-        if (filled)      bg = Color{29, 78, 216, 255};        // blue-700
-        else if (active) bg = Color{30, 64, 110, 255};
-        else             bg = Color{44, 56, 76, 255};         // slate-800
-        bd = filled ? theme::T_BLUE_LT : theme::T_BLUE;
-        fg = theme::T_TXT;
+    // 若调用方标记为浅色主题，用其传入的背景算连续权重；否则视为深色主题(权重0)。
+    const float w = lightTheme ? uiLightness(themeBg) : 0.0f;
+    const Color white{255, 255, 255, 255};
+    const Color ink{15, 23, 42, 255};
+    Color bg, bd, fg;
+    float bw;
+
+    if (filled) {
+        // 实心主按钮（开始挑战）：从背景派生同色系强调色，与全局配色一致。
+        // 浅底→深色按钮配白字，深底→浅色按钮配深字，始终和背景同源。
+        Color darkBtn  = uiLerp(themeBg, ink, 0.86f);     // 深色强调
+        Color lightBtn = uiLerp(themeBg, white, 0.48f);   // 浅色强调
+        bg = uiLerp(lightBtn, darkBtn, w);                // w=1浅底→深按钮, w=0深底→浅按钮
+        if (hov) bg = uiLerp(bg, w > 0.5f ? white : ink, 0.18f);  // hover 提亮/加深
+        bd = uiLerp(bg, w > 0.5f ? white : ink, 0.30f);
+        fg = uiLerp(ink, white, w);                       // 深按钮配白字、浅按钮配深字
         bw = 2.0f;
+    } else {
+        // 非实心按钮：深底走原科技风深色，浅底从背景派生浅卡片，按 w 连续混合
+        Color bgDark  = active ? Color{30, 58, 95, 255} : theme::T_PANEL_2;
+        Color bgLight = active ? uiLerp(themeBg, white, 0.42f)
+                               : (hov ? uiLerp(themeBg, white, 0.66f) : uiLerp(themeBg, white, 0.38f));
+        if (hov && !active) bgDark = Color{44, 56, 76, 255};
+        bg = uiLerp(bgDark, bgLight, w);
+
+        Color bdDark  = (active || hov) ? theme::T_BLUE : theme::T_BORDER_HI;
+        Color bdLight = (active || hov) ? theme::T_BLUE : uiLerp(themeBg, ink, 0.28f);
+        bd = uiLerp(bdDark, bdLight, w);
+
+        Color fgDark  = (active || hov) ? theme::T_TXT : theme::T_TXT_2;
+        Color fgLight = (active || hov) ? uiLerp(uiLerp(themeBg, ink, 0.72f), theme::T_BLUE, 0.45f)
+                                        : uiLerp(themeBg, ink, 0.72f);
+        fg = uiLerp(fgDark, fgLight, w);
+
+        bw = (active || hov) ? 2.0f : 1.0f;
     }
     uiPanel(r, bg, bd, 11.0f, bw);
     uiText(label, r.x + r.width / 2.0f, r.y + r.height / 2.0f,

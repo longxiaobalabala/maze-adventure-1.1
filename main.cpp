@@ -7,8 +7,8 @@
 #include "ui_theme.h"
 
 int main() {
-    // 1.2.7：默认窗口模式 1728×1080（逻辑 1152×720 放大 1.5 倍）；F11 切换全屏
-    InitWindow(PHYS_W, PHYS_H, "迷宫大冒险 Maze Adventure 1.2.7");
+    // 1.2.8：默认窗口模式 1728×1080（逻辑 1152×720 放大 1.5 倍）；F11 切换全屏
+    InitWindow(PHYS_W, PHYS_H, "迷宫大冒险 Maze Adventure 1.2.8");
     SetTargetFPS(60);
 
     Game game;
@@ -36,7 +36,7 @@ int main() {
 
         uiBeginHoverFrame();
         BeginDrawing();
-        ClearBackground(theme::T_BG);  // 全屏时未覆盖区域为深色底，与 UI 风格一致
+        ClearBackground(game.currentBg());  // 1.2.8：清屏色与当前主题背景一致（含全屏留边）
         rlPushMatrix();
         rlTranslatef(offX, offY, 0.0f);
         rlScalef(scale, scale, 1.0f);

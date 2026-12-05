@@ -11,6 +11,113 @@
 namespace {
 constexpr float HINT_DUR = 0.16f;  // 自动巡回每步间隔
 
+// 1.2.8：三难度 × 5 张地图的纯色背景色卡。
+//   原则：每个难度内部保持同一色系、明度接近，5 张之间只做低对比渐变；
+//         三档难度之间再拉开整体氛围，避免切换时“跳色”突兀。
+//   简单=浅蓝青（放松自在）：从浅天蓝到浅青绿，5 张都是低饱和浅色，文字统一用深色。
+//   中等=暖橙棕（长河落日圆）：沙→杏→陶土→暖棕，5 张同属暖色、明度平缓下降。
+//   困难=深红（大敌当前）：暗红→酒红→深红→砖红→绛红，5 张同属深红色系，文字统一用浅色。
+const Color kBgPalette[3][MAPS_PER_DIFF] = {
+    { Color{221, 238, 250, 255},  // #DDEEFA 浅天蓝
+      Color{214, 237, 246, 255},  // #D6EDF6 浅湖蓝
+      Color{216, 240, 235, 255},  // #D8F0EB 浅薄荷
+      Color{222, 239, 231, 255},  // #DEEFE7 浅青绿
+      Color{228, 240, 238, 255} },// #E4F0EE 浅青灰
+    { Color{242, 222, 194, 255},  // #F2DEC2 柔沙
+      Color{240, 215, 185, 255},  // #F0D7B9 浅杏
+      Color{237, 207, 174, 255},  // #EDCBAE 蜜桃
+      Color{234, 199, 164, 255},  // #EAC7A4 陶土
+      Color{230, 190, 153, 255} },// #E6BE99 暖棕
+    { Color{122, 28, 36, 255},    // #7A1C24 暗红
+      Color{134, 32, 40, 255},    // #862028 酒红
+      Color{146, 37, 44, 255},    // #92252C 深红
+      Color{158, 43, 48, 255},    // #9E2B30 砖红
+      Color{170, 50, 54, 255} },  // #AA3236 绛红
+};
+
+Color lerpColor(Color a, Color b, float t) {
+    t = std::max(0.0f, std::min(1.0f, t));
+    return Color{
+        static_cast<unsigned char>(a.r + (b.r - a.r) * t),
+        static_cast<unsigned char>(a.g + (b.g - a.g) * t),
+        static_cast<unsigned char>(a.b + (b.b - a.b) * t),
+        255};
+}
+
+float lerpF(float a, float b, float t) { return a + (b - a) * std::max(0.0f, std::min(1.0f, t)); }
+
+// 1.2.8：明暗权重（连续而非布尔阈值）。背景渐变跨过明暗分界时，
+// 字色/控件色随权重平滑过渡，不会瞬间深→浅硬跳。lum 低(深底)→0，高(浅底)→1，
+// 中间用 smoothstep 平滑。
+float lightnessWeight(Color c) {
+    const float lum = (0.299f * c.r + 0.587f * c.g + 0.114f * c.b) / 255.0f;
+    float t = std::max(0.0f, std::min(1.0f, (lum - 0.40f) / 0.35f));
+    return t * t * (3.0f - 2.0f * t);  // smoothstep
+}
+
+// 1.2.8：文字色从背景派生，保留背景色相；深底→浅字、浅底→深字，按权重连续混合。
+Color inkStrong(Color bg) {
+    const float w = lightnessWeight(bg);
+    return lerpColor(lerpColor(bg, Color{255, 255, 255, 255}, 0.90f),
+                     lerpColor(bg, Color{15, 23, 42, 255}, 0.90f), w);
+}
+Color inkMid(Color bg) {
+    const float w = lightnessWeight(bg);
+    return lerpColor(lerpColor(bg, Color{255, 255, 255, 255}, 0.70f),
+                     lerpColor(bg, Color{15, 23, 42, 255}, 0.74f), w);
+}
+Color inkWeak(Color bg) {
+    const float w = lightnessWeight(bg);
+    return lerpColor(lerpColor(bg, Color{255, 255, 255, 255}, 0.50f),
+                     lerpColor(bg, Color{15, 23, 42, 255}, 0.60f), w);
+}
+Color inkLine(Color bg) {
+    const float w = lightnessWeight(bg);
+    return lerpColor(lerpColor(bg, Color{255, 255, 255, 255}, 0.26f),
+                     lerpColor(bg, Color{15, 23, 42, 255}, 0.42f), w);
+}
+
+// 1.2.8：控件配色从当前背景派生同色系版本，深/浅两套按权重连续混合，
+// 卡片与背景同源、切换时无跳变。强调色统一用蓝。
+Color cardBg(Color bg, bool active, bool hov) {
+    const Color white{255, 255, 255, 255};
+    const float w = lightnessWeight(bg);
+    if (active) {
+        Color dark  = hov ? lerpColor(bg, white, 0.30f) : lerpColor(bg, white, 0.22f);
+        Color light = hov ? lerpColor(bg, white, 0.55f) : lerpColor(bg, white, 0.42f);
+        return lerpColor(dark, light, w);
+    }
+    if (hov)    return lerpColor(bg, white, lerpF(0.26f, 0.66f, w));
+    return lerpColor(bg, white, lerpF(0.12f, 0.38f, w));
+}
+Color cardBd(Color bg, bool active, bool hov) {
+    if (active || hov) return theme::T_BLUE;
+    const float w = lightnessWeight(bg);
+    return lerpColor(lerpColor(bg, Color{255, 255, 255, 255}, 0.24f),
+                     lerpColor(bg, Color{30, 41, 59, 255}, 0.28f), w);
+}
+Color cardFg(Color bg, bool active, bool hov) {
+    const Color base = inkMid(bg);
+    return (active || hov) ? lerpColor(base, theme::T_BLUE, 0.45f) : base;
+}
+Color cardSub(Color bg) { return inkWeak(bg); }
+
+// 1.2.8：游戏内信息面板同样从背景派生，与背景同源、连续过渡
+Color panelBg(Color bg) {
+    const float w = lightnessWeight(bg);
+    return lerpColor(bg, Color{255, 255, 255, 255}, lerpF(0.10f, 0.42f, w));
+}
+Color panelBd(Color bg) {
+    const float w = lightnessWeight(bg);
+    return lerpColor(lerpColor(bg, Color{255, 255, 255, 255}, 0.22f),
+                     lerpColor(bg, Color{30, 41, 59, 255}, 0.28f), w);
+}
+Color trackBg(Color bg) {
+    const float w = lightnessWeight(bg);
+    return lerpColor(lerpColor(bg, Color{255, 255, 255, 255}, 0.10f),
+                     lerpColor(bg, Color{30, 41, 59, 255}, 0.14f), w);
+}
+
 // 1.2.6：移动方向 → 精灵图行（0 正面/下、1 左、2 右、3 背面/上）
 int facingOf(int dr, int dc) {
     if (dr < 0) return 3;  // 上 → 背面
@@ -56,6 +163,11 @@ Game::Game() {
     uiLoadFont();
     initMapPool();
     maze = preview[0];
+    // 1.2.8：背景色初始化为当前难度当前地图对应色（ launching 即主题色，不再有藏青）
+    bgColor = bgColorFor(diff, mapOrder[diff][mapCursor[diff]]);
+    bgFrom = bgTo = bgColor;
+    bgBlend = 1.0f;
+    bgLight = isLightColor(bgColor);
     resetRun();
 }
 
@@ -94,6 +206,8 @@ void Game::advanceMap(int d) {
         shuffleOrder(d);
     }
     preview[d] = mapPool[d][mapOrder[d][mapCursor[d]]];
+    // 1.2.8：当前难度的地图换了 → 背景色跟随渐变到新地图对应色
+    if (d == diff) refreshBgTarget();
 }
 
 void Game::updateRotation(float dt) {
@@ -125,6 +239,37 @@ void Game::updateRotation(float dt) {
             }
         }
     }
+}
+
+// ==================== 1.2.8 动态背景色 ====================
+
+Color Game::bgColorFor(int d, int mapIdx) {
+    const int i = std::max(0, std::min(MAPS_PER_DIFF - 1, mapIdx));
+    return kBgPalette[std::max(0, std::min(2, d))][i];
+}
+
+bool Game::isLightColor(Color c) {
+    // 感知亮度（sRGB 加权），>0.62 视为浅底 → 背景上文字用深色
+    const float lum = (0.299f * c.r + 0.587f * c.g + 0.114f * c.b) / 255.0f;
+    return lum > 0.62f;
+}
+
+void Game::refreshBgTarget() {
+    // 以当前渐变值为起点，平滑过渡到新目标；不经过藏青色
+    bgFrom = bgColor;
+    bgTo = bgColorFor(diff, mapOrder[diff][mapCursor[diff]]);
+    bgBlend = 0.0f;
+}
+
+void Game::updateBackground(float dt) {
+    if (bgBlend < 1.0f) {
+        bgBlend = std::min(1.0f, bgBlend + dt / BG_FADE_SEC);
+        // 缓入缓出，过渡更柔和
+        const float t = bgBlend;
+        const float e = t < 0.5f ? 2.0f * t * t : 1.0f - std::pow(-2.0f * t + 2.0f, 2.0f) / 2.0f;
+        bgColor = lerpColor(bgFrom, bgTo, e);
+    }
+    bgLight = isLightColor(bgColor);
 }
 
 void Game::showToast(const std::string& msg) {
@@ -160,6 +305,8 @@ void Game::setDiff(int d) {
     diff = d;
     // 1.2.5：切换难度直接使用该难度当前轮换到的预览地图
     maze = preview[diff];
+    // 1.2.8：切换难度 → 背景色渐变到该难度当前地图对应色
+    refreshBgTarget();
     resetRun();
 }
 
@@ -248,8 +395,11 @@ void Game::runDemo(float dt) {
 void Game::update(float dt) {
     if (toastTimer > 0.0f) toastTimer -= dt;
 
-    // 1.2.5：主菜单地图轮换（停留 3.5 秒 → 淡出 → 换图 → 淡入），三个难度同时推进
+    // 1.2.5：主菜单地图轮换（停留 5 秒 → 淡出 → 换图 → 淡入），三个难度同时推进
     updateRotation(dt);
+
+    // 1.2.8：背景色渐变驱动（跟随地图/难度切换，菜单与游戏内都持续推进）
+    updateBackground(dt);
 
     // 1.2.4：方向键高亮渐隐。按住时持续点亮并重置尾巴；松开后按剩余时间渐隐，
     // 熄灭延长 KEY_GLOW_TAIL(0.25s)，避免瞬间熄灭闪眼。
@@ -439,74 +589,80 @@ void Game::handleClick(Vector2 mouse) {
 // ==================== 绘制 ====================
 
 void Game::drawTopBar() {
-    DrawRectangle(0, 0, WIN_W, TOP, theme::T_BG);
-    DrawRectangle(0, TOP - 1, WIN_W, 1, theme::T_BORDER);
+    // 1.2.8：顶栏底色跟随主题背景；分隔线按明暗自适应
+    DrawRectangle(0, 0, WIN_W, TOP, bgColor);
+    DrawRectangle(0, TOP - 1, WIN_W, 1, inkLine(bgColor));
     // 1.2.3：移除顶栏左侧的图标 + 游戏名 + MENU/PLAY 徽章（与左侧主标题重复），
     // 顶栏只保留右侧的设置 / 帮助 / 反馈入口，画面更干净。
     const char* labels[3] = {"设置", "帮助", "反馈"};
     for (int i = 0; i < 3; ++i) {
         const Rectangle r = navBtnRect(i);
         const bool hov = uiHover(r);
-        uiPanel(r, hov ? Color{30, 41, 59, 255} : theme::T_PANEL,
-                hov ? theme::T_BORDER_HI : theme::T_BORDER, 8, hov ? 2 : 1);
+        // 1.2.8：顶栏小按钮同样跟随背景明暗，浅底不再出现深色块
+        uiPanel(r, cardBg(bgColor, false, hov), cardBd(bgColor, false, hov),
+                8, hov ? 2 : 1);
         uiText(labels[i], r.x + r.width / 2, r.y + r.height / 2, 12,
-               hov ? theme::T_TXT : theme::T_TXT_2, true, true);
+               cardFg(bgColor, false, hov), true, true);
     }
 }
 
 void Game::drawMenu() {
-    DrawRectangle(0, 0, WIN_W, WIN_H, theme::T_BG);
+    // 1.2.8：整屏背景为当前地图主题色（纯色、随地图渐变切换）
+    DrawRectangle(0, 0, WIN_W, WIN_H, bgColor);
     drawTopBar();
 
     // 1.2.5：标语改为「以你的想法，选择心仪的地图，开始一段属于你的冒险！」
-    uiText("迷宫大冒险", 48, 76, 44, theme::T_TXT);
-    uiText("以你的想法，选择心仪的地图，", 48, 184, 14, theme::T_TXT_2);
-    uiText("开始一段属于你的冒险！", 48, 224, 14, theme::T_TXT_2);
+    // 1.2.8：直接画在背景上的文字按明暗自适应，浅底用深字保证可读
+    uiText("迷宫大冒险", 48, 76, 44, inkStrong(bgColor));
+    uiText("以你的想法，选择心仪的地图，", 48, 184, 14, inkMid(bgColor));
+    uiText("开始一段属于你的冒险！", 48, 224, 14, inkMid(bgColor));
 
     for (int i = 0; i < 3; ++i) {
         const Rectangle r = diffCardRect(i);
         const bool active = i == diff;
         const bool hov = uiHover(r);
-        Color bg = active ? Color{30, 58, 95, 255} : theme::T_PANEL;
-        Color bd = active ? theme::T_BLUE : theme::T_BORDER;
-        if (hov && !active) { bg = Color{15, 23, 42, 255}; bd = theme::T_BORDER_HI; }
-        else if (hov) { bg = Color{33, 63, 106, 255}; }
-        uiPanel(r, bg, bd, 12, active || hov ? 2 : 1);
+        // 1.2.8：卡片配色跟随背景明暗，浅底用浅色卡片+深色文字，消除突兀深色块
+        uiPanel(r, cardBg(bgColor, active, hov), cardBd(bgColor, active, hov),
+                12, active || hov ? 2 : 1);
         // 1.2.3：去掉 EASY / MEDIUM / HARD 英文，中文标题上提
         uiText(kPresets[i].label, r.x + 14, r.y + 12, 18,
-               (active || hov) ? theme::T_TXT : theme::T_TXT_2);
+               cardFg(bgColor, active, hov));
         // 1.2.3：副标题拆成两行、去掉间隔号（字号 10 防止长文案溢出卡片）
         const std::string sub(kPresets[i].sub);
         const size_t nl = sub.find('\n');
         if (nl != std::string::npos) {
-            uiText(sub.substr(0, nl).c_str(), r.x + 12, r.y + 60, 10, theme::T_TXT_3);
-            uiText(sub.substr(nl + 1).c_str(), r.x + 12, r.y + 86, 10, theme::T_TXT_3);
+            uiText(sub.substr(0, nl).c_str(), r.x + 12, r.y + 60, 10, cardSub(bgColor));
+            uiText(sub.substr(nl + 1).c_str(), r.x + 12, r.y + 86, 10, cardSub(bgColor));
         } else {
-            uiText(sub.c_str(), r.x + 12, r.y + 60, 10, theme::T_TXT_3);
+            uiText(sub.c_str(), r.x + 12, r.y + 60, 10, cardSub(bgColor));
         }
         if (active) DrawCircle(r.x + r.width - 18, r.y + 18, 4, theme::T_BLUE);
     }
 
     // 1.2.2：删掉与右上角重合的「参数设置」，开始按钮居中；1.2.3 去掉英文 Enter 提示
-    uiButton(startBtnRect(), "开始挑战", true, 15, true);
-    uiText("← → 切换难度 · 1 / 2 / 3 直选 · Enter 开始", 48, 524, 11, theme::T_TXT_3);
+    uiButton(startBtnRect(), "开始挑战", true, 15, true, true, bgColor);
+    uiText("← → 切换难度 · 1 / 2 / 3 直选 · Enter 开始", 48, 524, 11, inkWeak(bgColor));
 
-    DrawRectangle(48, 562, 620, 1, theme::T_BORDER);
+    // 1.2.8：三列统计加入从背景派生的浅色卡片，与难度卡片风格统一
     const int bx[3] = {48, 256, 464};
     const char* bk[3] = {"最佳步数", "地图编号", "当前难度"};
     // 1.2.5：地图编号 = 当前轮换到的同组第几张 / 5，随地图一起淡入淡出
     const std::string mapTag = "#" + std::to_string(mapOrder[diff][mapCursor[diff]] + 1) + " / 5";
     for (int i = 0; i < 3; ++i) {
-        uiText(bk[i], bx[i], 572, 12, theme::T_TXT_3);
+        const Rectangle card{static_cast<float>(bx[i] - 12), 558.0f, 184.0f, 76.0f};
+        uiPanel(card, cardBg(bgColor, false, false), cardBd(bgColor, false, false), 12, 1);
+        uiText(bk[i], bx[i], 570, 12, inkWeak(bgColor));
         const std::string val = i == 0 ? (bestSteps[diff] ? std::to_string(bestSteps[diff]) : "—")
                               : i == 1 ? mapTag : kPresets[diff].label;
-        const Color vc = (i == 1) ? Fade(theme::T_TXT_2, rotationAlpha[diff]) : theme::T_TXT_2;
-        uiText(val.c_str(), bx[i], 606, 20, vc);
+        // 1.2.8：背景上文字按明暗自适应；地图编号随地图淡入淡出
+        const Color vc = (i == 1) ? Fade(inkMid(bgColor), rotationAlpha[diff]) : inkMid(bgColor);
+        uiText(val.c_str(), bx[i], 596, 20, vc);
     }
 
     // 1.2.5：彻底去掉预览区包裹面板的边框；地图与「当前地图 + 编号」同步渐变
-    uiText("当前地图", 722, 92, 16, Fade(theme::T_TXT_2, rotationAlpha[diff]));
-    uiText(mapTag.c_str(), 1078, 92, 13, Fade(theme::T_TXT_3, rotationAlpha[diff]), true);
+    // 1.2.8：标题/编号按背景明暗自适应
+    uiText("当前地图", 722, 92, 16, Fade(inkMid(bgColor), rotationAlpha[diff]));
+    uiText(mapTag.c_str(), 1078, 92, 13, Fade(inkWeak(bgColor), rotationAlpha[diff]), true);
     uiDrawMaze(preview[diff], 724, 132, MAP_PREVIEW_CELL, -1, -1, false,
                {}, {}, true, rotationAlpha[diff]);
 
@@ -516,7 +672,8 @@ void Game::drawMenu() {
 }
 
 void Game::drawPlay(float time) {
-    DrawRectangle(0, 0, WIN_W, WIN_H, theme::T_BG);
+    // 1.2.8：进入游戏后背景色仍是当前地图对应的主题色（与主页一致）
+    DrawRectangle(0, 0, WIN_W, WIN_H, bgColor);
     drawTopBar();
 
     // 1.2.3：去掉地图图层外的圆角大边框，地图直接放大展示
@@ -533,29 +690,36 @@ void Game::drawPlay(float time) {
     // 1.2.3：右栏缩窄，为地图腾出空间
     const float sx = 664, sw = 440;
     // 1.2.2：字号翻倍，三块信息面板重新分配高度
-    uiPanel(Rectangle{sx, 80, sw, 196}, theme::T_PANEL, theme::T_BORDER, 16, 1);
-    uiText("Steps", sx + 20, 88, 11, theme::T_TXT_3);
+    // 1.2.8：信息面板配色随背景明暗自适应
+    uiPanel(Rectangle{sx, 80, sw, 196}, panelBg(bgColor), panelBd(bgColor), 16, 1);
+    uiText("Steps", sx + 20, 88, 11, inkWeak(bgColor));
     const std::string stepStr = std::to_string(steps);
-    uiText(stepStr.c_str(), sx + 20, 112, 40, theme::T_TXT);
-    uiText("步", sx + 20 + uiTextWidth(stepStr.c_str(), 40) + 8, 176, 13, theme::T_TXT_3);
+    uiText(stepStr.c_str(), sx + 20, 112, 40, inkStrong(bgColor));
+    uiText("步", sx + 20 + uiTextWidth(stepStr.c_str(), 40) + 8, 176, 13, inkWeak(bgColor));
     const std::string best = bestSteps[diff] ? std::to_string(bestSteps[diff]) : "—";
-    uiText(("最佳 " + best).c_str(), sx + sw - 20, 176, 13, theme::T_TXT_2, true);
-    uiProgress(Rectangle{sx + 20, 214, sw - 40, 10},
-               static_cast<float>(steps) / static_cast<float>(std::max(1, optimal)), theme::T_BLUE);
-    uiText(kPresets[diff].label, sx + 20, 234, 11, theme::T_TXT_3);
+    uiText(("最佳 " + best).c_str(), sx + sw - 20, 176, 13, inkMid(bgColor), true);
+    DrawRectangleRounded(Rectangle{sx + 20, 214, sw - 40, 10}, 6.0f / 40.0f, 8, trackBg(bgColor));
+    DrawRectangleRounded(Rectangle{sx + 20, 214,
+                             (sw - 40) * std::max(0.0f, std::min(1.0f,
+                                 static_cast<float>(steps) / static_cast<float>(std::max(1, optimal)))), 10},
+                         6.0f / 40.0f, 8, theme::T_BLUE);
+    uiText(kPresets[diff].label, sx + 20, 234, 11, inkWeak(bgColor));
     // 1.2.5：游戏内编号与主页当前展示的地图一致
     const std::string playTag = "#" + std::to_string(mapOrder[diff][mapCursor[diff]] + 1) + " / 5";
-    uiText(playTag.c_str(), sx + sw - 20, 234, 11, theme::T_TXT_3, true);
+    uiText(playTag.c_str(), sx + sw - 20, 234, 11, inkWeak(bgColor), true);
 
-    uiPanel(Rectangle{sx, 286, sw, 120}, theme::T_PANEL, theme::T_BORDER, 16, 1);
-    uiText("Lava", sx + 20, 294, 11, theme::T_TXT_3);
-    uiText((std::to_string(lavaHits) + " / 2").c_str(), sx + sw - 20, 292, 16, theme::T_TXT_2, true);
-    for (int i = 0; i < 2; ++i)
-        uiProgress(Rectangle{sx + 20 + i * 100, 336, 88, 12}, i < lavaHits ? 1.0f : 0.0f, theme::T_RED);
-    uiText("踩中两次熔岩判定失败。草丛会明显减速。", sx + 20, 358, 11, theme::T_TXT_3);
+    uiPanel(Rectangle{sx, 286, sw, 120}, panelBg(bgColor), panelBd(bgColor), 16, 1);
+    uiText("Lava", sx + 20, 294, 11, inkWeak(bgColor));
+    uiText((std::to_string(lavaHits) + " / 2").c_str(), sx + sw - 20, 292, 16, inkMid(bgColor), true);
+    for (int i = 0; i < 2; ++i) {
+        DrawRectangleRounded(Rectangle{sx + 20 + i * 100, 336, 88, 12}, 6.0f / 40.0f, 8, trackBg(bgColor));
+        if (i < lavaHits)
+            DrawRectangleRounded(Rectangle{sx + 20 + i * 100, 336, 88, 12}, 6.0f / 40.0f, 8, theme::T_RED);
+    }
+    uiText("踩中两次熔岩判定失败。草丛会明显减速。", sx + 20, 358, 11, inkWeak(bgColor));
 
-    uiPanel(Rectangle{sx, 416, sw, 288}, theme::T_PANEL, theme::T_BORDER, 16, 1);
-    uiText("Move", sx + 20, 424, 11, theme::T_TXT_3);
+    uiPanel(Rectangle{sx, 416, sw, 288}, panelBg(bgColor), panelBd(bgColor), 16, 1);
+    uiText("Move", sx + 20, 424, 11, inkWeak(bgColor));
     // 1.2.2：删除参考图1的「↑↓←→ / WASD」文字行；方向键改为 W/A/S/D 并居中
     const char* keys[4] = {"W", "A", "S", "D"};
     for (int d = 0; d < 4; ++d) {
@@ -564,19 +728,18 @@ void Game::drawPlay(float time) {
         // 1.2.4：亮度降低 + 熄灭延长 0.25 秒。按住时满亮，松开后按剩余时间渐隐。
         const bool active = (d == glowDir && glowTimer > 0.0f);
         const float glow = active ? std::min(1.0f, glowTimer / KEY_GLOW_TAIL) : 0.0f;
-        const Color baseBg = hov ? Color{44, 56, 76, 255} : theme::T_PANEL_2;
-        // 1.2.6：1.2.4 从纯白(248,250,252)降为(196,208,224)偏暗，现回调到中间档
-        // 浅蓝灰(220,231,242)——比当前亮、仍比最初的纯白柔和
-        const Color hotBg{220, 231, 242, 255};
+        // 1.2.8：方向键底色也从背景派生，与背景同源；高亮态向蓝色过渡
+        const Color baseBg = cardBg(bgColor, false, hov);
+        const Color hotBg = lerpColor(baseBg, theme::T_BLUE, 0.55f);
         const Color bg = active ? Color{
             static_cast<unsigned char>(baseBg.r + (hotBg.r - baseBg.r) * glow),
             static_cast<unsigned char>(baseBg.g + (hotBg.g - baseBg.g) * glow),
             static_cast<unsigned char>(baseBg.b + (hotBg.b - baseBg.b) * glow), 255}
                         : baseBg;
-        const Color bd = (active || hov) ? theme::T_BLUE : theme::T_BORDER_HI;
+        const Color bd = (active || hov) ? theme::T_BLUE : cardBd(bgColor, false, false);
         // 字母在高亮时随渐隐由蓝色过渡回常态色
         const Color hotFg = theme::T_BLUE;
-        const Color idleFg = hov ? theme::T_TXT : theme::T_TXT_2;
+        const Color idleFg = cardFg(bgColor, false, hov);
         const Color fg = active ? Color{
             static_cast<unsigned char>(idleFg.r + (hotFg.r - idleFg.r) * glow),
             static_cast<unsigned char>(idleFg.g + (hotFg.g - idleFg.g) * glow),
@@ -588,7 +751,7 @@ void Game::drawPlay(float time) {
     // 1.2.2：底部只保留「路径提示 / 重置」，设置统一走右上角
     const char* acts[2] = {"路径提示", "重置"};
     for (int i = 0; i < 2; ++i)
-        uiButton(actionBtnRect(i), acts[i], i == 0 && showPath, 12);
+        uiButton(actionBtnRect(i), acts[i], i == 0 && showPath, 12, false, true, bgColor);
 
     drawToast();
     if (won || lost) drawResult(time);
