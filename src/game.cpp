@@ -102,6 +102,15 @@ Color cardFg(Color bg, bool active, bool hov) {
 }
 Color cardSub(Color bg) { return inkWeak(bg); }
 
+// 1.2.8：强调色从背景派生（深底→提亮版、浅底→加深版），保留背景色相。
+// 用于方向键高亮等交互反馈，避免固定蓝色在红/暖背景上突兀。
+Color accentColor(Color bg) {
+    const float w = lightnessWeight(bg);
+    const Color lightAccent = lerpColor(bg, Color{15, 23, 42, 255}, 0.72f);   // 浅底→深色强调
+    const Color darkAccent  = lerpColor(bg, Color{255, 255, 255, 255}, 0.62f); // 深底→亮色强调
+    return lerpColor(darkAccent, lightAccent, w);
+}
+
 // 1.2.8：游戏内信息面板同样从背景派生，与背景同源、连续过渡
 Color panelBg(Color bg) {
     const float w = lightnessWeight(bg);
@@ -728,17 +737,18 @@ void Game::drawPlay(float time) {
         // 1.2.4：亮度降低 + 熄灭延长 0.25 秒。按住时满亮，松开后按剩余时间渐隐。
         const bool active = (d == glowDir && glowTimer > 0.0f);
         const float glow = active ? std::min(1.0f, glowTimer / KEY_GLOW_TAIL) : 0.0f;
-        // 1.2.8：方向键底色也从背景派生，与背景同源；高亮态向蓝色过渡
+        // 1.2.8：方向键底色与高亮都从背景派生，与背景同源；高亮态过渡到强调色
         const Color baseBg = cardBg(bgColor, false, hov);
-        const Color hotBg = lerpColor(baseBg, theme::T_BLUE, 0.55f);
+        const Color accent = accentColor(bgColor);
+        const Color hotBg = lerpColor(baseBg, accent, 0.5f);
         const Color bg = active ? Color{
             static_cast<unsigned char>(baseBg.r + (hotBg.r - baseBg.r) * glow),
             static_cast<unsigned char>(baseBg.g + (hotBg.g - baseBg.g) * glow),
             static_cast<unsigned char>(baseBg.b + (hotBg.b - baseBg.b) * glow), 255}
                         : baseBg;
-        const Color bd = (active || hov) ? theme::T_BLUE : cardBd(bgColor, false, false);
-        // 字母在高亮时随渐隐由蓝色过渡回常态色
-        const Color hotFg = theme::T_BLUE;
+        const Color bd = (active || hov) ? accent : cardBd(bgColor, false, false);
+        // 字母在高亮时随渐隐由强调色过渡回常态色
+        const Color hotFg = accent;
         const Color idleFg = cardFg(bgColor, false, hov);
         const Color fg = active ? Color{
             static_cast<unsigned char>(idleFg.r + (hotFg.r - idleFg.r) * glow),
