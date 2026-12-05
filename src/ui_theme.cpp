@@ -179,7 +179,7 @@ void uiDrawMaze(const Maze& m, int x, int y, int cell,
                 int pr, int pc, bool showPlayer,
                 const std::vector<std::pair<int, int>>& trail,
                 const std::vector<std::pair<int, int>>& hint,
-                bool compact, float alpha) {
+                bool compact, float alpha, int heroFacing, int heroFrame) {
     ensureSkins();
     const float a = std::max(0.0f, std::min(1.0f, alpha));
     const Color tint = Fade(WHITE, a);
@@ -210,22 +210,37 @@ void uiDrawMaze(const Maze& m, int x, int y, int cell,
                           cell - 4, cell - 4, Fade(Color{59, 130, 246, 90}, a));
         }
     }
-    // 玩家：character.png 人物贴图（144x192 的 4x4 精灵图，取左上角正面帧 36x48，
-    // 等比放大到格高并居中，脚底贴格底）
+    // 1.2.6 玩家精灵：character.png 144x192 实际是 4 行 x 3 列、每帧 48x48
+    //   行 = 朝向：0 正面/朝下、1 左、2 右、3 背面/朝上
+    //   列 = 走路动画 3 帧（原地踏步：抬脚 → 落脚 → 另一脚）
+    //   注意：此前误按 4 列(36x48)切分，导致人物被错位切掉半边、动画像整体滚动。
     if (showPlayer && a > 0.0f) {
         const float cx = static_cast<float>(x + pc * cell + cell / 2);
-        const float cy = static_cast<float>(y + pr * cell);
+        // 脚底落在方块正中央（而非贴格底），人物整体上移半格
+        const float footY = static_cast<float>(y + pr * cell + cell / 2);
+        // 脚底透明光圈：两层柔和浅蓝椭圆，便于在贴图地面上辨认人物
+        if (a > 0.0f) {
+            DrawEllipse(cx, footY, cell * 0.40f, cell * 0.16f,
+                        Fade(Color{147, 197, 253, 70}, a));
+            DrawEllipse(cx, footY, cell * 0.27f, cell * 0.10f,
+                        Fade(Color{219, 234, 254, 110}, a));
+        }
         if (gHeroOk) {
-            const float fw = static_cast<float>(gHeroTex.width) / 4.0f;
-            const float fh = static_cast<float>(gHeroTex.height) / 4.0f;
-            const float w = static_cast<float>(cell) * fw / fh;
-            const Rectangle src{0.0f, 0.0f, fw, fh};
-            const Rectangle dst{cx - w / 2.0f, cy, w, static_cast<float>(cell)};
+            const int cols = 3;  // 每行 3 帧
+            const float fw = static_cast<float>(gHeroTex.width) / cols;    // 48
+            const float fh = static_cast<float>(gHeroTex.height) / 4.0f;   // 48
+            const int row = std::max(0, std::min(3, heroFacing));
+            const int col = std::max(0, std::min(cols - 1, heroFrame));
+            const Rectangle src{col * fw, row * fh, fw, fh};
+            // 人物按帧高 = 一格等比缩放，脚底对齐 footY（格中央），水平天然居中
+            const float scale = static_cast<float>(cell) / fh;
+            const float w = fw * scale;
+            const Rectangle dst{cx - w / 2.0f, footY - static_cast<float>(cell),
+                                w, static_cast<float>(cell)};
             DrawTexturePro(gHeroTex, src, dst, Vector2{0.0f, 0.0f}, 0.0f, tint);
         } else {
-            DrawCircle(cx, cy + cell / 2.0f, cell * 0.34f, Fade(Color{248, 250, 252, 255}, a));
-            DrawRing(Vector2{cx, cy + cell / 2.0f}, cell * 0.28f, cell * 0.34f,
-                     0, 360, 32, Fade(theme::T_BLUE_DK, a));
+            DrawCircle(cx, footY - cell * 0.28f, cell * 0.30f,
+                       Fade(Color{248, 250, 252, 255}, a));
         }
     }
     (void)compact;

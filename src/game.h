@@ -60,7 +60,7 @@ private:
     Rectangle actionBtnRect(int i) const;       // 0 路径提示 1 重置
     Rectangle overlayBtnRect(int which) const;
 
-    // 1.2.5：每个难度 5 张地图池 + 洗牌顺序，按 3.5 秒轮换展示
+    // 1.2.5：每个难度 5 张地图池 + 洗牌顺序，按 5 秒轮换展示（1.2.6 延长）
     Maze mapPool[3][MAPS_PER_DIFF];
     int  mapOrder[3][MAPS_PER_DIFF]{};   // 本轮洗牌后的地图下标序列
     int  mapCursor[3]{};                 // 当前轮到第几个
@@ -88,6 +88,12 @@ private:
     // 1.2.4：方向键高亮渐隐——松开方向键后延长 0.25 秒熄灭，避免闪眼
     int glowDir = -1;
     float glowTimer = 0.0f;
+    // 1.2.6：人物朝向与走路动画
+    int  heroFacing = 0;     // 0 正面/下、1 左、2 右、3 背面/上
+    int  heroFrame = 0;      // 0..3 走路动画帧（0/2 站立、1/3 迈步）
+    float heroAnimTimer = 0.0f;
+    bool heroWalking = false;
+
     int bestSteps[3] = {0, 0, 0};
 
     std::vector<std::pair<int, int>> trail;

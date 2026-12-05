@@ -11,6 +11,14 @@
 namespace {
 constexpr float HINT_DUR = 0.16f;  // 自动巡回每步间隔
 
+// 1.2.6：移动方向 → 精灵图行（0 正面/下、1 左、2 右、3 背面/上）
+int facingOf(int dr, int dc) {
+    if (dr < 0) return 3;  // 上 → 背面
+    if (dr > 0) return 0;  // 下 → 正面
+    if (dc < 0) return 1;  // 左
+    return 2;              // 右
+}
+
 // BFS 最短路径（无权重，与 UI 原型的路径提示一致）
 std::vector<std::pair<int, int>> bfsPath(const Maze& m, int sr, int sc) {
     std::vector<std::pair<int, int>> path;
@@ -93,7 +101,7 @@ void Game::updateRotation(float dt) {
     for (int d = 0; d < 3; ++d) {
         rotationTimer[d] += dt;
         if (rotationPhase[d] == 0) {
-            // 停留 3.5 秒：编号与迷宫都不透明
+            // 停留 5 秒：编号与迷宫都不透明
             rotationAlpha[d] = 1.0f;
             if (rotationTimer[d] >= MAP_HOLD_SEC) {
                 rotationPhase[d] = 1;
@@ -136,6 +144,11 @@ void Game::resetRun() {
     demoTimer = 0.0f;
     cooldown = 0.0f;
     lastStepSlow = false;
+    // 1.2.6：人物回到正面站立帧
+    heroFacing = 0;
+    heroFrame = 0;
+    heroAnimTimer = 0.0f;
+    heroWalking = false;
     optimal = bfsSteps(maze, pr, pc);
     trail.clear();
     playerPath.clear();
@@ -185,6 +198,8 @@ void Game::toggleHint() {
 
 void Game::tryMove(int dr, int dc) {
     if (won || lost || showSettings || showHelp || demo) return;
+    // 1.2.6：人物朝移动方向转身（点击方向键按钮移动时也生效）
+    heroFacing = facingOf(dr, dc);
     const int nr = pr + dr, nc = pc + dc;
     if (nr < 0 || nc < 0 || nr >= maze.rows || nc >= maze.cols) return;
     int v = maze.cell[nr][nc];
@@ -218,6 +233,8 @@ void Game::runDemo(float dt) {
     const auto path = bfsPath(maze, pr, pc);
     if (path.size() <= 1) { demo = false; return; }
     const auto nxt = path[1];
+    // 1.2.6：自动巡回也让人物朝行进方向转身
+    heroFacing = facingOf(nxt.first - pr, nxt.second - pc);
     pr = nxt.first; pc = nxt.second;
     ++steps;
     trail.push_back(std::make_pair(pr, pc));
@@ -241,6 +258,28 @@ void Game::update(float dt) {
         if (hd >= 0) { glowDir = hd; glowTimer = KEY_GLOW_TAIL; }
     }
     if (glowTimer > 0.0f) glowTimer = std::max(0.0f, glowTimer - dt);
+
+    // 1.2.6：朝向 + 走路动画。朝向每帧直接跟随当前按住的方向键——
+    // 不再依赖 tryMove 是否真正移动成功，避免移动冷却期/撞墙时换方向却
+    // "卡"在旧方向（表现为人物贴图固定在某个方向）。松开后保留最后朝向。
+    if (scene == Scene::Play && !showSettings && !showHelp && !won && !lost) {
+        const int hd = heldDir();
+        if (hd >= 0) {
+            // heldDir: 0 上 / 1 左 / 2 下 / 3 右 → 精灵图行: 3 背面 / 1 左 / 0 正面 / 2 右
+            static const int faceRow[4] = {3, 1, 0, 2};
+            heroFacing = faceRow[hd];
+        }
+        const bool moving = (hd >= 0) || demo;
+        if (moving) {
+            heroWalking = true;
+            heroAnimTimer += dt;
+            heroFrame = (static_cast<int>(heroAnimTimer / WALK_FRAME_SEC)) % WALK_FRAMES;
+        } else if (heroWalking) {
+            heroWalking = false;
+            heroAnimTimer = 0.0f;
+            heroFrame = 0;
+        }
+    }
 
     // 鼠标物理像素 -> 逻辑坐标（渲染用 1.5 倍缩放矩阵）
     const Vector2 mouse{GetMouseX() / UI_SCALE, GetMouseY() / UI_SCALE};
@@ -483,7 +522,8 @@ void Game::drawPlay(float time) {
     // 1.2.3：去掉地图图层外的圆角大边框，地图直接放大展示
     std::vector<std::pair<int, int>> hint;
     if (showPath && !won && !lost) hint = bfsPath(maze, pr, pc);
-    uiDrawMaze(maze, MAZE_X, MAZE_Y, TILE, pr, pc, true, trail, hint);
+    uiDrawMaze(maze, MAZE_X, MAZE_Y, TILE, pr, pc, true, trail, hint,
+               false, 1.0f, heroFacing, heroFrame);
     if (lavaHits >= 1) {
         const float blink = 0.5f + 0.5f * std::sin(static_cast<float>(time) * 3.0f);
         DrawRectangleLinesEx(Rectangle{MAZE_X - 3, MAZE_Y - 3, TILE * 20 + 6.0f, TILE * 20 + 6.0f}, 3,
@@ -525,8 +565,9 @@ void Game::drawPlay(float time) {
         const bool active = (d == glowDir && glowTimer > 0.0f);
         const float glow = active ? std::min(1.0f, glowTimer / KEY_GLOW_TAIL) : 0.0f;
         const Color baseBg = hov ? Color{44, 56, 76, 255} : theme::T_PANEL_2;
-        // 高亮底色从纯白(248,250,252)降为柔和的浅蓝灰(196,208,224)，不再刺眼
-        const Color hotBg{196, 208, 224, 255};
+        // 1.2.6：1.2.4 从纯白(248,250,252)降为(196,208,224)偏暗，现回调到中间档
+        // 浅蓝灰(220,231,242)——比当前亮、仍比最初的纯白柔和
+        const Color hotBg{220, 231, 242, 255};
         const Color bg = active ? Color{
             static_cast<unsigned char>(baseBg.r + (hotBg.r - baseBg.r) * glow),
             static_cast<unsigned char>(baseBg.g + (hotBg.g - baseBg.g) * glow),

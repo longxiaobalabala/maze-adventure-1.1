@@ -6,7 +6,7 @@
 
 int main() {
     // 物理窗口放大 1.5 倍，内部布局仍按 1152×720 逻辑坐标绘制
-    InitWindow(PHYS_W, PHYS_H, "迷宫大冒险 Maze Adventure 1.2.5");
+    InitWindow(PHYS_W, PHYS_H, "迷宫大冒险 Maze Adventure 1.2.6");
     SetTargetFPS(60);
 
     Game game;

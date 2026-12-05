@@ -54,8 +54,11 @@ void uiButton(Rectangle r, const char* label, bool active = false,
 void uiProgress(Rectangle r, float ratio, Color fill);
 
 // 迷宫网格（1.2.5：地块/玩家改用 PNG 贴图；alpha 用于地图轮换淡入淡出）
+// 1.2.6：heroFacing 0 正面/朝下、1 左、2 右、3 背面/朝上（对应精灵图行）；
+//        heroFrame 0..2 为走路动画列（精灵图 4 行 x 3 列、每帧 48x48）。
 void uiDrawMaze(const Maze& m, int x, int y, int cell,
                 int pr, int pc, bool showPlayer,
                 const std::vector<std::pair<int, int>>& trail,
                 const std::vector<std::pair<int, int>>& hint,
-                bool compact = false, float alpha = 1.0f);
+                bool compact = false, float alpha = 1.0f,
+                int heroFacing = 0, int heroFrame = 0);
