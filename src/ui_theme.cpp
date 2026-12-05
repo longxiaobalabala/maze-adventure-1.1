@@ -28,7 +28,9 @@ namespace {
 // 需要覆盖的中文字符（UI 中所有会显示的汉字与符号）
 const char* const kGlyphs =
     // 1.2.3：从全部界面文案自动收集，覆盖所有汉字与符号，杜绝问号
-    "·×—←↑→↓、。「」一三上下不与丛两个中为主之二于互交人仍从以们件价任优会位住体余作佳使依侧保信倍停像元先光免兜入全关内再冒冗净准减出分切划列初删判利到制刻前副加动助势勿区半单卡印即历厉原去参及反取变口句只可史右号合同名后向否吧含启吸周命和哈唯喜回困围固图圆在地场坐块型域基墙增备复外多大失头好如始子字存它完定宫宽密寸对导小少尝就尺局层居屋屏展岩巡左已布希带帧帮常干平并序应底度开弧弯弹强当录形径很得徽心态思性总恭息悬意感慢戏成我或战所手打找技抵拆拉拟拢按挑换据掉排接控描提操收改放散数整文新方旋无时明是显普景晰暗更最有期未本机权杜束条板果某染标栏样格框案档检模横次止正此步母每氛水永汉沙没沿法流浅测消涉深清渲游源溢漂演灰点熔片版物状率玩环理生用由画界留白的盖目直看矩短砖础确碎磨示离种科秒移程空穿窄窗章符第等简算类粗素红纪纳线组细终结绕绘绝统继绩绪续绿缓编缩缺网置翻考者而耗聚胜能腾自致色节英草菜菱落蓝行补被装要覆观规视览觉角计认让设访证试该误说读调谢负败贴走起超越距路跳踩身轨转载较辑输辨边达过返进远述迷迹退适逆选递通速逻道避部配采里重量金钮铺锐错键长门闭问间阔队防阵附除险随隔难集需非面页顶项预题颜风飘飞饰馈高黑默鼠齐！（），：；？";
+    "·×—←↑→↓、。「」一三上下不与丛两个中为主之二于互交人仍从以们件价任优会位住体余作佳使依侧保信倍停像元先光免兜入全关内再冒冗净准减出分切划列初删判利到制刻前副加动助势勿区半单卡印即历厉原去参及反取变口句只可史右号合同名后向否吧含启吸周命和哈唯喜回困围固图圆在地场坐块型域基墙增备复外多大失头好如始子字存它完定宫宽密寸对导小少尝就尺局层居屋屏展岩巡左已布希带帧帮常干平并序应底度开弧弯弹强当录形径很得徽心态思性总恭息悬意感慢戏成我或战所手打找技抵拆拉拟拢按挑换据掉排接控描提操收改放散数整文新方旋无时明是显普景晰暗更最有期未本机权杜束条板果某染标栏样格框案档检模横次止正此步母每氛水永汉沙没沿法流浅测消涉深清渲游源溢漂演灰点熔片版物状率玩环理生用由画界留白的盖目直看矩短砖础确碎磨示离种科秒移程空穿窄窗章符第等简算类粗素红纪纳线组细终结绕绘绝统继绩绪续绿缓编缩缺网置翻考者而耗聚胜能腾自致色节英草菜菱落蓝行补被装要覆观规视览觉角计认让设访证试该误说读调谢负败贴走起超越距路跳踩身轨转载较辑输辨边达过返进远述迷迹退适逆选递通速逻道避部配采里重量金钮铺锐错键长门闭问间阔队防阵附除险随隔难集需非面页顶项预题颜风飘飞饰馈高黑默鼠齐！（），：；？"
+    // 1.2.5：新标语「以你的想法，选择心仪的地图，开始一段属于你的冒险！」及地图编号说明
+    "以你的想法选择心仪地图开始一段属于你的冒险！地图编号轮换第张共";
 
 std::vector<int> codepointsOf(const char* text) {
     std::set<int> uniq;
@@ -115,73 +117,116 @@ void uiProgress(Rectangle r, float ratio, Color fill) {
 }
 
 // ---------- 迷宫网格 ----------
+namespace {
+// 1.2.5：地块与玩家改用 res 下的 PNG 贴图，替换原先的纯色块/白色光点
+enum SkinId { SK_WALL, SK_FLOOR, SK_GRASS, SK_LAVA, SK_START, SK_END, SK_COUNT };
+const char* const kSkinFile[SK_COUNT] = {
+    "wall.png", "floor.png", "grass.png", "lava.png", "start.png", "end.png"
+};
+Texture2D gSkinTex[SK_COUNT]{};
+bool gSkinOk[SK_COUNT] = {};
+Texture2D gHeroTex{};
+bool gHeroOk = false;
+
+void ensureSkins() {
+    static bool loaded = false;
+    if (loaded) return;
+    loaded = true;
+    for (int i = 0; i < SK_COUNT; ++i) {
+        const std::string p = locate(kSkinFile[i]);
+        if (p.empty()) continue;
+        Image img = LoadImage(p.c_str());
+        if (img.data == nullptr) continue;
+        gSkinTex[i] = LoadTextureFromImage(img);
+        UnloadImage(img);
+        gSkinOk[i] = true;
+    }
+    const std::string hp = locate("character.png");
+    if (!hp.empty()) {
+        Image img = LoadImage(hp.c_str());
+        if (img.data != nullptr) {
+            gHeroTex = LoadTextureFromImage(img);
+            UnloadImage(img);
+            gHeroOk = true;
+        }
+    }
+}
+
+int skinIdOf(int v) {
+    switch (v) {
+        case 1:  return SK_WALL;
+        case 2:  return SK_GRASS;
+        case 3:  return SK_LAVA;
+        case -1: return SK_START;
+        case -2: return SK_END;
+        default: return SK_FLOOR;
+    }
+}
+
+Color skinFallback(int v) {
+    switch (v) {
+        case 1:  return Color{45, 47, 55, 255};
+        case 2:  return Color{63, 125, 58, 255};
+        case 3:  return Color{178, 58, 46, 255};
+        case -1: return Color{80, 160, 230, 255};
+        case -2: return Color{234, 179, 8, 255};
+        default: return Color{234, 225, 198, 255};
+    }
+}
+}  // namespace
+
 void uiDrawMaze(const Maze& m, int x, int y, int cell,
                 int pr, int pc, bool showPlayer,
                 const std::vector<std::pair<int, int>>& trail,
                 const std::vector<std::pair<int, int>>& hint,
-                bool compact) {
-    // 外墙底色（砖灰）
-    DrawRectangle(x, y, m.cols * cell, m.rows * cell, Color{154, 161, 169, 255});
-    // 非墙地块按 HTML SVG 的沙地/草地/熔岩配色
+                bool compact, float alpha) {
+    ensureSkins();
+    const float a = std::max(0.0f, std::min(1.0f, alpha));
+    const Color tint = Fade(WHITE, a);
+
+    // 逐格用贴图铺满；贴图缺失时回退色块，保证不白屏
     for (int r = 0; r < m.rows; ++r) {
         for (int c = 0; c < m.cols; ++c) {
             const int v = m.cell[r][c];
-            if (v == 1) continue;  // 砖墙底色已铺
-            Color col{234, 225, 198, 255};  // sand
-            if (v == 2) col = Color{63, 125, 58, 255};
-            else if (v == 3) col = Color{178, 58, 46, 255};
-            DrawRectangle(x + c * cell, y + r * cell, cell, cell, col);
-            if (!compact && cell >= 20) {
-                if (v == 2) {
-                    DrawCircle(x + c * cell + cell / 3, y + r * cell + cell / 4,
-                               cell * 0.13f, Color{84, 158, 70, 255});
-                    DrawCircle(x + c * cell + cell * 2 / 3, y + r * cell + cell * 2 / 3,
-                               cell * 0.15f, Color{47, 106, 47, 255});
-                } else if (v == 3) {
-                    DrawCircle(x + c * cell + cell / 3, y + r * cell + cell / 3,
-                               cell * 0.14f, Color{224, 102, 58, 255});
-                    DrawCircle(x + c * cell + cell * 2 / 3, y + r * cell + cell * 2 / 3,
-                               cell * 0.10f, Color{242, 162, 74, 255});
-                } else if (v == 0) {
-                    DrawCircle(x + c * cell + cell / 4, y + r * cell + cell / 4,
-                               cell * 0.05f, Color{217, 205, 169, 255});
-                    DrawCircle(x + c * cell + cell * 3 / 4, y + r * cell + cell * 3 / 4,
-                               cell * 0.04f, Color{217, 205, 169, 255});
-                }
+            const int id = skinIdOf(v);
+            const float px = static_cast<float>(x + c * cell);
+            const float py = static_cast<float>(y + r * cell);
+            if (gSkinOk[id]) {
+                const float scale = static_cast<float>(cell) / static_cast<float>(gSkinTex[id].width);
+                DrawTextureEx(gSkinTex[id], Vector2{px, py}, 0.0f, scale, tint);
+            } else {
+                DrawRectangle(x + c * cell, y + r * cell, cell, cell, Fade(skinFallback(v), a));
             }
         }
     }
-    // 走过的轨迹（蓝 14%）
-    for (const auto& p : trail) {
-        DrawRectangle(x + p.second * cell + 2, y + p.first * cell + 2,
-                      cell - 4, cell - 4, Color{37, 99, 235, 45});
+    // 走过的轨迹（蓝 14%）与最短路径提示（蓝 30%）跟随渐变
+    if (a > 0.0f) {
+        for (const auto& p : trail) {
+            DrawRectangle(x + p.second * cell + 2, y + p.first * cell + 2,
+                          cell - 4, cell - 4, Fade(Color{37, 99, 235, 45}, a));
+        }
+        for (const auto& p : hint) {
+            DrawRectangle(x + p.second * cell + 2, y + p.first * cell + 2,
+                          cell - 4, cell - 4, Fade(Color{59, 130, 246, 90}, a));
+        }
     }
-    // 最短路径提示（蓝 30%）
-    for (const auto& p : hint) {
-        DrawRectangle(x + p.second * cell + 2, y + p.first * cell + 2,
-                      cell - 4, cell - 4, Color{59, 130, 246, 90});
+    // 玩家：character.png 人物贴图（144x192 的 4x4 精灵图，取左上角正面帧 36x48，
+    // 等比放大到格高并居中，脚底贴格底）
+    if (showPlayer && a > 0.0f) {
+        const float cx = static_cast<float>(x + pc * cell + cell / 2);
+        const float cy = static_cast<float>(y + pr * cell);
+        if (gHeroOk) {
+            const float fw = static_cast<float>(gHeroTex.width) / 4.0f;
+            const float fh = static_cast<float>(gHeroTex.height) / 4.0f;
+            const float w = static_cast<float>(cell) * fw / fh;
+            const Rectangle src{0.0f, 0.0f, fw, fh};
+            const Rectangle dst{cx - w / 2.0f, cy, w, static_cast<float>(cell)};
+            DrawTexturePro(gHeroTex, src, dst, Vector2{0.0f, 0.0f}, 0.0f, tint);
+        } else {
+            DrawCircle(cx, cy + cell / 2.0f, cell * 0.34f, Fade(Color{248, 250, 252, 255}, a));
+            DrawRing(Vector2{cx, cy + cell / 2.0f}, cell * 0.28f, cell * 0.34f,
+                     0, 360, 32, Fade(theme::T_BLUE_DK, a));
+        }
     }
-    // 起点：白色圆 + 蓝色描边
-    DrawCircle(x + m.sc * cell + cell / 2, y + m.sr * cell + cell / 2,
-               cell * 0.30f, Color{241, 245, 249, 255});
-    DrawRing(Vector2{static_cast<float>(x + m.sc * cell + cell / 2),
-                     static_cast<float>(y + m.sr * cell + cell / 2)},
-             cell * 0.24f, cell * 0.30f, 0, 360, 32, theme::T_BLUE_DK);
-    // 终点：金色菱形 + 内层浅金
-    const float ex = static_cast<float>(x + m.ec * cell + cell / 2);
-    const float ey = static_cast<float>(y + m.er * cell + cell / 2);
-    DrawRectanglePro(Rectangle{ex - cell * 0.27f, ey - cell * 0.27f,
-                               cell * 0.54f, cell * 0.54f},
-                     Vector2{cell * 0.27f, cell * 0.27f}, 45.0f, theme::T_AMBER);
-    DrawRectanglePro(Rectangle{ex - cell * 0.10f, ey - cell * 0.10f,
-                               cell * 0.20f, cell * 0.20f},
-                     Vector2{cell * 0.10f, cell * 0.10f}, 45.0f,
-                     Color{254, 243, 199, 255});
-    // 小人：白色圆 + 蓝色描边
-    if (showPlayer) {
-        const float px = static_cast<float>(x + pc * cell + cell / 2);
-        const float py = static_cast<float>(y + pr * cell + cell / 2);
-        DrawCircle(px, py, cell * 0.34f, Color{248, 250, 252, 255});
-        DrawRing(Vector2{px, py}, cell * 0.28f, cell * 0.34f, 0, 360, 32, theme::T_BLUE_DK);
-    }
+    (void)compact;
 }

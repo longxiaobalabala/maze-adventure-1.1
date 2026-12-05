@@ -53,9 +53,9 @@ void uiButton(Rectangle r, const char* label, bool active = false,
               int fontSize = 15, bool filled = false);
 void uiProgress(Rectangle r, float ratio, Color fill);
 
-// 迷宫网格（含地块配色、轨迹、最短路径、起点/终点/小人）
+// 迷宫网格（1.2.5：地块/玩家改用 PNG 贴图；alpha 用于地图轮换淡入淡出）
 void uiDrawMaze(const Maze& m, int x, int y, int cell,
                 int pr, int pc, bool showPlayer,
                 const std::vector<std::pair<int, int>>& trail,
                 const std::vector<std::pair<int, int>>& hint,
-                bool compact = false);
+                bool compact = false, float alpha = 1.0f);

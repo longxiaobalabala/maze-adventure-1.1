@@ -2,7 +2,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
+#include <ctime>
 #include <deque>
+#include <random>
 #include <string>
 
 namespace {
@@ -43,9 +46,77 @@ std::vector<std::pair<int, int>> bfsPath(const Maze& m, int sr, int sc) {
 
 Game::Game() {
     uiLoadFont();
-    for (int d = 0; d < 3; ++d) preview[d] = generateMaze(d);
+    initMapPool();
     maze = preview[0];
     resetRun();
+}
+
+// ==================== 1.2.5 地图轮换 ====================
+
+void Game::shuffleOrder(int d) {
+    // 用当前时间做种子，保证每次重新洗牌的结果不同（随机但不重复）
+    static std::mt19937 rng(static_cast<unsigned int>(std::time(nullptr)) ^
+                            static_cast<unsigned int>(GetTime() * 1000.0f));
+    for (int i = 0; i < MAPS_PER_DIFF; ++i) mapOrder[d][i] = i;
+    std::shuffle(mapOrder[d], mapOrder[d] + MAPS_PER_DIFF, rng);
+    mapCursor[d] = 0;
+}
+
+void Game::initMapPool() {
+    for (int d = 0; d < 3; ++d) {
+        for (int n = 1; n <= MAPS_PER_DIFF; ++n) {
+            const std::string p = locate(mapPath(d, n));
+            if (p.empty() || !loadMaze(p, mapPool[d][n - 1])) {
+                // 文件缺失时用程序化迷宫兜底，保证仍可游玩
+                mapPool[d][n - 1] = generateMaze(d);
+            }
+        }
+        shuffleOrder(d);
+        rotationTimer[d] = 0.0f;
+        rotationAlpha[d] = 1.0f;
+        rotationPhase[d] = 0;
+        preview[d] = mapPool[d][mapOrder[d][0]];
+    }
+}
+
+void Game::advanceMap(int d) {
+    ++mapCursor[d];
+    if (mapCursor[d] >= MAPS_PER_DIFF) {
+        // 五张全部展示过一遍，重新洗牌随机选一张开始下一轮
+        shuffleOrder(d);
+    }
+    preview[d] = mapPool[d][mapOrder[d][mapCursor[d]]];
+}
+
+void Game::updateRotation(float dt) {
+    if (scene != Scene::Menu) return;
+    for (int d = 0; d < 3; ++d) {
+        rotationTimer[d] += dt;
+        if (rotationPhase[d] == 0) {
+            // 停留 3.5 秒：编号与迷宫都不透明
+            rotationAlpha[d] = 1.0f;
+            if (rotationTimer[d] >= MAP_HOLD_SEC) {
+                rotationPhase[d] = 1;
+                rotationTimer[d] = 0.0f;
+            }
+        } else if (rotationPhase[d] == 1) {
+            // 淡出：迷宫 + 编号同步渐隐
+            rotationAlpha[d] = 1.0f - std::min(1.0f, rotationTimer[d] / MAP_FADE_SEC);
+            if (rotationTimer[d] >= MAP_FADE_SEC) {
+                advanceMap(d);  // 换到下一张（洗牌序列保证不重复）
+                rotationPhase[d] = 2;
+                rotationTimer[d] = 0.0f;
+            }
+        } else {
+            // 淡入：新地图 + 新编号同步渐显
+            rotationAlpha[d] = std::min(1.0f, rotationTimer[d] / MAP_FADE_SEC);
+            if (rotationTimer[d] >= MAP_FADE_SEC) {
+                rotationPhase[d] = 0;
+                rotationTimer[d] = 0.0f;
+                rotationAlpha[d] = 1.0f;
+            }
+        }
+    }
 }
 
 void Game::showToast(const std::string& msg) {
@@ -74,12 +145,14 @@ void Game::resetRun() {
 void Game::setDiff(int d) {
     if (d < 0 || d > 2) return;
     diff = d;
-    maze = generateMaze(diff);
+    // 1.2.5：切换难度直接使用该难度当前轮换到的预览地图
+    maze = preview[diff];
     resetRun();
 }
 
 void Game::startGame() {
-    maze = generateMaze(diff);
+    // 1.2.5：开始挑战后游玩的地图与主页当前展示的地图一致
+    maze = preview[diff];
     resetRun();
     scene = Scene::Play;
     showSettings = false;
@@ -92,7 +165,7 @@ void Game::goHome() {
     showHelp = false;
     demo = false;
     won = lost = false;
-    preview[diff] = generateMaze(diff);
+    // 1.2.5：回主页后继续当前轮换序列，不重新生成地图
 }
 
 void Game::finish(bool win) {
@@ -158,6 +231,9 @@ void Game::runDemo(float dt) {
 void Game::update(float dt) {
     if (toastTimer > 0.0f) toastTimer -= dt;
 
+    // 1.2.5：主菜单地图轮换（停留 3.5 秒 → 淡出 → 换图 → 淡入），三个难度同时推进
+    updateRotation(dt);
+
     // 1.2.4：方向键高亮渐隐。按住时持续点亮并重置尾巴；松开后按剩余时间渐隐，
     // 熄灭延长 KEY_GLOW_TAIL(0.25s)，避免瞬间熄灭闪眼。
     if (scene == Scene::Play && !showSettings && !showHelp && !won && !lost && !demo) {
@@ -184,14 +260,14 @@ void Game::update(float dt) {
         return;
     }
 
-    if (scene == Scene::Menu) updateMenu();
+    if (scene == Scene::Menu) updateMenu(dt);
     else {
         updatePlay(dt);
         if (demo) runDemo(dt);
     }
 }
 
-void Game::updateMenu() {
+void Game::updateMenu(float /*dt*/) {
     if (IsKeyPressed(KEY_LEFT) || IsKeyPressed('A')) setDiff((diff + 2) % 3);
     if (IsKeyPressed(KEY_RIGHT) || IsKeyPressed('D')) setDiff((diff + 1) % 3);
     if (IsKeyPressed('1')) setDiff(0);
@@ -343,10 +419,10 @@ void Game::drawMenu() {
     DrawRectangle(0, 0, WIN_W, WIN_H, theme::T_BG);
     drawTopBar();
 
-    // 1.2.3：去掉冗余的英文副标题与横线，左侧主标题区整体上移并拉大行距
+    // 1.2.5：标语改为「以你的想法，选择心仪的地图，开始一段属于你的冒险！」
     uiText("迷宫大冒险", 48, 76, 44, theme::T_TXT);
-    uiText("选一条路，穿过砖墙与草丛，绕开熔岩。", 48, 184, 14, theme::T_TXT_2);
-    uiText("抵达终点用的步数越少，成绩越好。", 48, 224, 14, theme::T_TXT_2);
+    uiText("以你的想法，选择心仪的地图，", 48, 184, 14, theme::T_TXT_2);
+    uiText("开始一段属于你的冒险！", 48, 224, 14, theme::T_TXT_2);
 
     for (int i = 0; i < 3; ++i) {
         const Rectangle r = diffCardRect(i);
@@ -379,18 +455,21 @@ void Game::drawMenu() {
     DrawRectangle(48, 562, 620, 1, theme::T_BORDER);
     const int bx[3] = {48, 256, 464};
     const char* bk[3] = {"最佳步数", "地图编号", "当前难度"};
+    // 1.2.5：地图编号 = 当前轮换到的同组第几张 / 5，随地图一起淡入淡出
+    const std::string mapTag = "#" + std::to_string(mapOrder[diff][mapCursor[diff]] + 1) + " / 5";
     for (int i = 0; i < 3; ++i) {
         uiText(bk[i], bx[i], 572, 12, theme::T_TXT_3);
         const std::string val = i == 0 ? (bestSteps[diff] ? std::to_string(bestSteps[diff]) : "—")
-                              : i == 1 ? kPresets[diff].tag : kPresets[diff].label;
-        uiText(val.c_str(), bx[i], 606, 20, theme::T_TXT_2);
+                              : i == 1 ? mapTag : kPresets[diff].label;
+        const Color vc = (i == 1) ? Fade(theme::T_TXT_2, rotationAlpha[diff]) : theme::T_TXT_2;
+        uiText(val.c_str(), bx[i], 606, 20, vc);
     }
 
-    // 1.2.4：预览区去掉地图图层下的无角边框，地图与「当前地图」字样整体略微放大
-    uiPanel(Rectangle{710, 84, 388, 436}, theme::T_PANEL, theme::T_BORDER, 16, 1);
-    uiText("当前地图", 722, 92, 16, theme::T_TXT_2);
-    // 地图 cell 18→19（360→380），紧贴面板、不再套一层描边边框
-    uiDrawMaze(preview[diff], 724, 132, 19, -1, -1, false, {}, {}, true);
+    // 1.2.5：彻底去掉预览区包裹面板的边框；地图与「当前地图 + 编号」同步渐变
+    uiText("当前地图", 722, 92, 16, Fade(theme::T_TXT_2, rotationAlpha[diff]));
+    uiText(mapTag.c_str(), 1078, 92, 13, Fade(theme::T_TXT_3, rotationAlpha[diff]), true);
+    uiDrawMaze(preview[diff], 724, 132, MAP_PREVIEW_CELL, -1, -1, false,
+               {}, {}, true, rotationAlpha[diff]);
 
     drawToast();
     if (showSettings) drawSettings();
@@ -424,7 +503,9 @@ void Game::drawPlay(float time) {
     uiProgress(Rectangle{sx + 20, 214, sw - 40, 10},
                static_cast<float>(steps) / static_cast<float>(std::max(1, optimal)), theme::T_BLUE);
     uiText(kPresets[diff].label, sx + 20, 234, 11, theme::T_TXT_3);
-    uiText(kPresets[diff].tag, sx + sw - 20, 234, 11, theme::T_TXT_3, true);
+    // 1.2.5：游戏内编号与主页当前展示的地图一致
+    const std::string playTag = "#" + std::to_string(mapOrder[diff][mapCursor[diff]] + 1) + " / 5";
+    uiText(playTag.c_str(), sx + sw - 20, 234, 11, theme::T_TXT_3, true);
 
     uiPanel(Rectangle{sx, 286, sw, 120}, theme::T_PANEL, theme::T_BORDER, 16, 1);
     uiText("Lava", sx + 20, 294, 11, theme::T_TXT_3);

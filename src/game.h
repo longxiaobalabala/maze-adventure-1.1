@@ -30,8 +30,14 @@ private:
     void finish(bool win);
     void runDemo(float dt);
 
+    // ---- 1.2.5 地图轮换 ----
+    void initMapPool();
+    void shuffleOrder(int d);
+    void advanceMap(int d);
+    void updateRotation(float dt);
+
     // ---- 更新 ----
-    void updateMenu();
+    void updateMenu(float dt);
     void updatePlay(float dt);
     int  heldDir() const;   // 当前按住的方向：0 上 1 左 2 下 3 右，-1 无
     void handleClick(Vector2 mouse);
@@ -54,7 +60,15 @@ private:
     Rectangle actionBtnRect(int i) const;       // 0 路径提示 1 重置
     Rectangle overlayBtnRect(int which) const;
 
-    Maze preview[3];
+    // 1.2.5：每个难度 5 张地图池 + 洗牌顺序，按 3.5 秒轮换展示
+    Maze mapPool[3][MAPS_PER_DIFF];
+    int  mapOrder[3][MAPS_PER_DIFF]{};   // 本轮洗牌后的地图下标序列
+    int  mapCursor[3]{};                 // 当前轮到第几个
+    float rotationTimer[3]{};            // 当前地图停留计时
+    float rotationAlpha[3] = {1.0f, 1.0f, 1.0f};  // 编号 + 迷宫的淡入淡出透明度
+    int  rotationPhase[3]{};             // 0 停留 / 1 淡出 / 2 淡入
+
+    Maze preview[3];  // 当前展示的地图（= mapPool[diff][mapOrder[diff][mapCursor[diff]]]）
     Maze maze;
     Scene scene = Scene::Menu;
 

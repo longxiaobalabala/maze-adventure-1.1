@@ -31,3 +31,9 @@ constexpr float MOVE_GRASS = MOVE_PLAIN * 10.0f;
 
 // 1.2.4 版：方向键高亮松手后延长 0.25 秒熄灭
 constexpr float KEY_GLOW_TAIL = 0.25f;
+
+// 1.2.5 版：主菜单地图轮换节奏
+constexpr int   MAPS_PER_DIFF = 5;       // 每个难度的地图数量（maps/<key>_1..5.txt）
+constexpr float MAP_HOLD_SEC = 3.5f;     // 每张地图停留 3.5 秒（编号与迷宫共同停留）
+constexpr float MAP_FADE_SEC = 0.5f;     // 编号 + 迷宫淡入淡出渐变时长
+constexpr int   MAP_PREVIEW_CELL = 19;   // 预览区地图格子尺寸（360→380）
