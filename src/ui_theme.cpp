@@ -81,22 +81,6 @@ void uiUnloadFont() {
     if (gUiFont.texture.id != GetFontDefault().texture.id) UnloadFont(gUiFont);
 }
 
-namespace {
-// 1.2.9：文字护栏背景色（alpha=0 表示关闭）。主题渐变途中字色可能瞬间与背景
-// 撞色，此时描一圈反色细边，保证过渡全程可读。
-Color gGuardBg{0, 0, 0, 0};
-float uiLum(Color c) {
-    return (0.299f * c.r + 0.587f * c.g + 0.114f * c.b) / 255.0f;
-}
-float uiContrast(Color a, Color b) {
-    const float la = uiLum(a), lb = uiLum(b);
-    const float hi = std::max(la, lb), lo = std::min(la, lb);
-    return (hi + 0.05f) / (lo + 0.05f);
-}
-}  // namespace
-
-void uiSetGuardBg(Color c) { gGuardBg = c; }
-
 void uiText(const char* s, float x, float y, int size, Color c,
             bool centerX, bool centerY) {
     if (!s) return;
@@ -105,19 +89,6 @@ void uiText(const char* s, float x, float y, int size, Color c,
     const Vector2 m = MeasureTextEx(gUiFont, s, fs, 1.0f);
     const float px = centerX ? x - m.x / 2.0f : x;
     const float py = centerY ? y - m.y / 2.0f : y;
-    // 1.2.9：仅在字色与背景几乎撞色（对比<1.45，仅主题渐变中途极少数帧）时，
-    // 描一圈半透明反色边（8 邻域）；阈值压得很低，正常配色帧完全不描边，
-    // 不会像固定加粗那样产生重影/发虚的“怪异”观感。
-    if (gGuardBg.a > 0 && uiContrast(c, gGuardBg) < 1.45f) {
-        const Color edge = uiLum(gGuardBg) > 0.5f
-                         ? Color{15, 23, 42, 200} : Color{255, 255, 255, 200};
-        for (int dx = -1; dx <= 1; ++dx) {
-            for (int dy = -1; dy <= 1; ++dy) {
-                if (dx == 0 && dy == 0) continue;
-                DrawTextEx(gUiFont, s, Vector2{px + dx, py + dy}, fs, 1.0f, edge);
-            }
-        }
-    }
     DrawTextEx(gUiFont, s, Vector2{px, py}, fs, 1.0f, c);
 }
 
@@ -142,7 +113,7 @@ Color uiLerp(Color a, Color b, float t) {
 }
 float uiLightness(Color c) {
     const float lum = (0.299f * c.r + 0.587f * c.g + 0.114f * c.b) / 255.0f;
-    float t = std::max(0.0f, std::min(1.0f, (lum - 0.40f) / 0.35f));
+    float t = std::max(0.0f, std::min(1.0f, (lum - 0.38f) / 0.24f));
     return t * t * (3.0f - 2.0f * t);
 }
 // 1.2.9：强调色从背景派生（深底→提亮版、浅底→加深版），保留背景色相，

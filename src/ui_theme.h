@@ -47,9 +47,6 @@ void uiEndHoverFrame();
 bool uiHover(Rectangle r);   // 鼠标是否在矩形内（逻辑坐标），并计入本帧 hover
 
 // 中文文本绘制（x,y 为左上角；centerX/centerY 为以该点为中心）
-// 1.2.9：设置当前文字护栏背景色——当字色与该背景对比不足时（主题渐变中途的
-// 撞色帧），uiText 自动描一圈反色细边，保证全程清晰。传 {0,0,0,0} 关闭。
-void uiSetGuardBg(Color c);
 void uiText(const char* s, float x, float y, int size, Color c,
             bool centerX = false, bool centerY = false);
 float uiTextWidth(const char* s, int size);

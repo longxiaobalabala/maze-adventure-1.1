@@ -51,9 +51,13 @@ float lerpF(float a, float b, float t) { return a + (b - a) * std::max(0.0f, std
 // 1.2.8：明暗权重（连续而非布尔阈值）。背景渐变跨过明暗分界时，
 // 字色/控件色随权重平滑过渡，不会瞬间深→浅硬跳。lum 低(深底)→0，高(浅底)→1，
 // 中间用 smoothstep 平滑。
+// 1.2.10：区间由 [0.40,0.75] 收窄为 [0.38,0.62]。浅底深字、深底浅字两条
+// 相反渐变必在中途相交（撞色点数学上无法消除），收窄后把低对比窗口从 11 帧
+// 压到约 7 帧，切换更利落；同时守住分组安全：困难最亮 0.347<0.38、简单/中等
+// 最暗 0.855/0.769>0.62，组内切图不会误触发明暗翻转。
 float lightnessWeight(Color c) {
     const float lum = (0.299f * c.r + 0.587f * c.g + 0.114f * c.b) / 255.0f;
-    float t = std::max(0.0f, std::min(1.0f, (lum - 0.40f) / 0.35f));
+    float t = std::max(0.0f, std::min(1.0f, (lum - 0.38f) / 0.24f));
     return t * t * (3.0f - 2.0f * t);  // smoothstep
 }
 
@@ -620,8 +624,6 @@ void Game::drawTopBar() {
 void Game::drawMenu() {
     // 1.2.8：整屏背景为当前地图主题色（纯色、随地图渐变切换）
     DrawRectangle(0, 0, WIN_W, WIN_H, bgColor);
-    // 1.2.9：主题渐变中途字色可能与背景撞色，给整屏文字设护栏背景
-    uiSetGuardBg(bgColor);
     drawTopBar();
 
     // 1.2.5：标语改为「以你的想法，选择心仪的地图，开始一段属于你的冒险！」
@@ -687,8 +689,6 @@ void Game::drawMenu() {
 void Game::drawPlay(float time) {
     // 1.2.8：进入游戏后背景色仍是当前地图对应的主题色（与主页一致）
     DrawRectangle(0, 0, WIN_W, WIN_H, bgColor);
-    // 1.2.9：主题渐变中途字色可能与背景撞色，给整屏文字设护栏背景
-    uiSetGuardBg(bgColor);
     drawTopBar();
 
     // 1.2.3：去掉地图图层外的圆角大边框，地图直接放大展示
@@ -829,8 +829,6 @@ void Game::drawResult(float time) {
     const Color resultTxt3 = lerpColor(theme::T_TXT_3, bgColor, 0.12f);
     const Color resultLine = lerpColor(theme::T_BORDER, bgColor, 0.18f);
     DrawRectangle(0, 0, WIN_W, WIN_H, Color{resultMask.r, resultMask.g, resultMask.b, 210});
-    // 面板内文字画在深色面板上，护栏改用面板色避免误触发描边
-    uiSetGuardBg(resultPanel);
     uiPanel(Rectangle{366, 96, 420, 528}, resultPanel,
             won ? theme::T_GREEN : theme::T_RED, 18, 2);
     DrawCircle(576, 160, 28, won ? Color{16, 185, 129, 40} : Color{239, 68, 68, 40});
