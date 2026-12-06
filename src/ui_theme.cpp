@@ -81,6 +81,22 @@ void uiUnloadFont() {
     if (gUiFont.texture.id != GetFontDefault().texture.id) UnloadFont(gUiFont);
 }
 
+namespace {
+// 1.2.9：文字护栏背景色（alpha=0 表示关闭）。主题渐变途中字色可能瞬间与背景
+// 撞色，此时描一圈反色细边，保证过渡全程可读。
+Color gGuardBg{0, 0, 0, 0};
+float uiLum(Color c) {
+    return (0.299f * c.r + 0.587f * c.g + 0.114f * c.b) / 255.0f;
+}
+float uiContrast(Color a, Color b) {
+    const float la = uiLum(a), lb = uiLum(b);
+    const float hi = std::max(la, lb), lo = std::min(la, lb);
+    return (hi + 0.05f) / (lo + 0.05f);
+}
+}  // namespace
+
+void uiSetGuardBg(Color c) { gGuardBg = c; }
+
 void uiText(const char* s, float x, float y, int size, Color c,
             bool centerX, bool centerY) {
     if (!s) return;
@@ -89,6 +105,19 @@ void uiText(const char* s, float x, float y, int size, Color c,
     const Vector2 m = MeasureTextEx(gUiFont, s, fs, 1.0f);
     const float px = centerX ? x - m.x / 2.0f : x;
     const float py = centerY ? y - m.y / 2.0f : y;
+    // 1.2.9：仅在字色与背景几乎撞色（对比<1.45，仅主题渐变中途极少数帧）时，
+    // 描一圈半透明反色边（8 邻域）；阈值压得很低，正常配色帧完全不描边，
+    // 不会像固定加粗那样产生重影/发虚的“怪异”观感。
+    if (gGuardBg.a > 0 && uiContrast(c, gGuardBg) < 1.45f) {
+        const Color edge = uiLum(gGuardBg) > 0.5f
+                         ? Color{15, 23, 42, 200} : Color{255, 255, 255, 200};
+        for (int dx = -1; dx <= 1; ++dx) {
+            for (int dy = -1; dy <= 1; ++dy) {
+                if (dx == 0 && dy == 0) continue;
+                DrawTextEx(gUiFont, s, Vector2{px + dx, py + dy}, fs, 1.0f, edge);
+            }
+        }
+    }
     DrawTextEx(gUiFont, s, Vector2{px, py}, fs, 1.0f, c);
 }
 
@@ -116,6 +145,14 @@ float uiLightness(Color c) {
     float t = std::max(0.0f, std::min(1.0f, (lum - 0.40f) / 0.35f));
     return t * t * (3.0f - 2.0f * t);
 }
+// 1.2.9：强调色从背景派生（深底→提亮版、浅底→加深版），保留背景色相，
+// 避免固定蓝在深红/暖橙背景上变突兀。
+Color accentOf(Color c) {
+    const float w = uiLightness(c);
+    const Color darkAccent  = uiLerp(c, Color{255, 255, 255, 255}, 0.62f);
+    const Color lightAccent = uiLerp(c, Color{15, 23, 42, 255}, 0.72f);
+    return uiLerp(darkAccent, lightAccent, w);
+}
 }  // namespace
 
 void uiButton(Rectangle r, const char* label, bool active, int fontSize,
@@ -139,19 +176,21 @@ void uiButton(Rectangle r, const char* label, bool active, int fontSize,
         fg = uiLerp(ink, white, w);                       // 深按钮配白字、浅按钮配深字
         bw = 2.0f;
     } else {
-        // 非实心按钮：深底走原科技风深色，浅底从背景派生浅卡片，按 w 连续混合
-        Color bgDark  = active ? Color{30, 58, 95, 255} : theme::T_PANEL_2;
+        // 1.2.9：非实心按钮深/浅两套都从 themeBg 派生同色系，按 w 连续混合。
+        // 修复困难模式（深红底）下「路径提示/重置」仍是固定藏青 T_PANEL_2 的问题——
+        // 现在深底也向白色微提亮得到同色系卡片，与背景同源、不再突兀。
+        Color bgDark  = active ? uiLerp(themeBg, white, 0.24f)
+                               : (hov ? uiLerp(themeBg, white, 0.18f) : uiLerp(themeBg, white, 0.12f));
         Color bgLight = active ? uiLerp(themeBg, white, 0.42f)
                                : (hov ? uiLerp(themeBg, white, 0.66f) : uiLerp(themeBg, white, 0.38f));
-        if (hov && !active) bgDark = Color{44, 56, 76, 255};
         bg = uiLerp(bgDark, bgLight, w);
 
-        Color bdDark  = (active || hov) ? theme::T_BLUE : theme::T_BORDER_HI;
-        Color bdLight = (active || hov) ? theme::T_BLUE : uiLerp(themeBg, ink, 0.28f);
+        Color bdDark  = (active || hov) ? accentOf(themeBg) : uiLerp(themeBg, white, 0.28f);
+        Color bdLight = (active || hov) ? accentOf(themeBg) : uiLerp(themeBg, ink, 0.28f);
         bd = uiLerp(bdDark, bdLight, w);
 
-        Color fgDark  = (active || hov) ? theme::T_TXT : theme::T_TXT_2;
-        Color fgLight = (active || hov) ? uiLerp(uiLerp(themeBg, ink, 0.72f), theme::T_BLUE, 0.45f)
+        Color fgDark  = (active || hov) ? uiLerp(themeBg, white, 0.85f) : uiLerp(themeBg, white, 0.68f);
+        Color fgLight = (active || hov) ? uiLerp(uiLerp(themeBg, ink, 0.72f), accentOf(themeBg), 0.45f)
                                         : uiLerp(themeBg, ink, 0.72f);
         fg = uiLerp(fgDark, fgLight, w);
 

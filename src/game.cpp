@@ -11,28 +11,30 @@
 namespace {
 constexpr float HINT_DUR = 0.16f;  // 自动巡回每步间隔
 
-// 1.2.8：三难度 × 5 张地图的纯色背景色卡。
-//   原则：每个难度内部保持同一色系、明度接近，5 张之间只做低对比渐变；
-//         三档难度之间再拉开整体氛围，避免切换时“跳色”突兀。
-//   简单=浅蓝青（放松自在）：从浅天蓝到浅青绿，5 张都是低饱和浅色，文字统一用深色。
-//   中等=暖橙棕（长河落日圆）：沙→杏→陶土→暖棕，5 张同属暖色、明度平缓下降。
-//   困难=深红（大敌当前）：暗红→酒红→深红→砖红→绛红，5 张同属深红色系，文字统一用浅色。
+// 1.2.8 / 1.2.9：三难度 × 5 张地图的纯色背景色卡。
+//   原则：每个难度内部保持同一色系，5 张之间做同色系梯度；三档难度之间拉开整体氛围。
+//   1.2.9：按反馈把同组跨度和缓加大，让 5 秒轮换的背景变化更可感知；
+//         同时严格守住明暗分界——简单/中等亮度 >0.75（深字）、困难 <0.4（浅字），
+//         字色不会因地图轮换跨过阈值而跳变。
+//   简单=浅蓝青（放松自在）：浅天蓝→浅湖蓝→浅薄荷→浅青绿→浅青灰，文字统一深色。
+//   中等=暖橙棕（长河落日圆）：柔沙→浅杏→蜜桃→陶土→暖棕，文字统一深色。
+//   困难=深红（大敌当前）：暗红→酒红→深红→砖红→绛红，文字统一浅色。
 const Color kBgPalette[3][MAPS_PER_DIFF] = {
-    { Color{221, 238, 250, 255},  // #DDEEFA 浅天蓝
-      Color{214, 237, 246, 255},  // #D6EDF6 浅湖蓝
-      Color{216, 240, 235, 255},  // #D8F0EB 浅薄荷
-      Color{222, 239, 231, 255},  // #DEEFE7 浅青绿
-      Color{228, 240, 238, 255} },// #E4F0EE 浅青灰
-    { Color{242, 222, 194, 255},  // #F2DEC2 柔沙
-      Color{240, 215, 185, 255},  // #F0D7B9 浅杏
-      Color{237, 207, 174, 255},  // #EDCBAE 蜜桃
-      Color{234, 199, 164, 255},  // #EAC7A4 陶土
-      Color{230, 190, 153, 255} },// #E6BE99 暖棕
-    { Color{122, 28, 36, 255},    // #7A1C24 暗红
-      Color{134, 32, 40, 255},    // #862028 酒红
-      Color{146, 37, 44, 255},    // #92252C 深红
-      Color{158, 43, 48, 255},    // #9E2B30 砖红
-      Color{170, 50, 54, 255} },  // #AA3236 绛红
+    { Color{194, 224, 250, 255},  // #C2E0FA 浅天蓝
+      Color{192, 232, 246, 255},  // #C0E8F6 浅湖蓝
+      Color{196, 240, 230, 255},  // #C4F0E6 浅薄荷
+      Color{212, 244, 220, 255},  // #D4F4DC 浅青绿
+      Color{226, 242, 228, 255} },// #E2F2E4 浅青灰
+    { Color{252, 232, 204, 255},  // #FCE8CC 柔沙
+      Color{249, 220, 186, 255},  // #F9DCBA 浅杏
+      Color{246, 208, 166, 255},  // #F6D0A6 蜜桃
+      Color{242, 196, 150, 255},  // #F2C496 陶土
+      Color{238, 186, 138, 255} },// #EEBA8A 暖棕
+    { Color{104, 22, 30, 255},    // #68161E 暗红
+      Color{122, 28, 36, 255},    // #7A1C24 酒红
+      Color{140, 36, 44, 255},    // #8C242C 深红
+      Color{158, 42, 50, 255},    // #9E2A32 砖红
+      Color{176, 50, 56, 255} },  // #B03238 绛红
 };
 
 Color lerpColor(Color a, Color b, float t) {
@@ -618,6 +620,8 @@ void Game::drawTopBar() {
 void Game::drawMenu() {
     // 1.2.8：整屏背景为当前地图主题色（纯色、随地图渐变切换）
     DrawRectangle(0, 0, WIN_W, WIN_H, bgColor);
+    // 1.2.9：主题渐变中途字色可能与背景撞色，给整屏文字设护栏背景
+    uiSetGuardBg(bgColor);
     drawTopBar();
 
     // 1.2.5：标语改为「以你的想法，选择心仪的地图，开始一段属于你的冒险！」
@@ -683,6 +687,8 @@ void Game::drawMenu() {
 void Game::drawPlay(float time) {
     // 1.2.8：进入游戏后背景色仍是当前地图对应的主题色（与主页一致）
     DrawRectangle(0, 0, WIN_W, WIN_H, bgColor);
+    // 1.2.9：主题渐变中途字色可能与背景撞色，给整屏文字设护栏背景
+    uiSetGuardBg(bgColor);
     drawTopBar();
 
     // 1.2.3：去掉地图图层外的圆角大边框，地图直接放大展示
@@ -812,25 +818,38 @@ void Game::drawHelp() {
 }
 
 void Game::drawResult(float time) {
-    DrawRectangle(0, 0, WIN_W, WIN_H, Color{2, 6, 23, 210});
-    uiPanel(Rectangle{366, 96, 420, 528}, theme::T_PANEL,
+    // 1.2.9：结算画面整体仍保持深色庄重感，但遮罩/面板从当前地图背景色派生出
+    // 带背景色相的深色版本（胜利、失败同一套），切换难度后结算色调也跟着变化。
+    // 胜负语义色（绿/红）保留，作为明确反馈不被背景色吞掉。
+    const Color resultMask  = lerpColor(bgColor, Color{2, 6, 23, 255}, 0.90f);
+    const Color resultPanel = lerpColor(bgColor, Color{15, 23, 42, 255}, 0.82f);
+    const Color resultPanelLt = lerpColor(bgColor, Color{30, 41, 59, 255}, 0.78f);
+    const Color resultTxt  = lerpColor(theme::T_TXT,  bgColor, 0.10f);
+    const Color resultTxt2 = lerpColor(theme::T_TXT_2, bgColor, 0.10f);
+    const Color resultTxt3 = lerpColor(theme::T_TXT_3, bgColor, 0.12f);
+    const Color resultLine = lerpColor(theme::T_BORDER, bgColor, 0.18f);
+    DrawRectangle(0, 0, WIN_W, WIN_H, Color{resultMask.r, resultMask.g, resultMask.b, 210});
+    // 面板内文字画在深色面板上，护栏改用面板色避免误触发描边
+    uiSetGuardBg(resultPanel);
+    uiPanel(Rectangle{366, 96, 420, 528}, resultPanel,
             won ? theme::T_GREEN : theme::T_RED, 18, 2);
     DrawCircle(576, 160, 28, won ? Color{16, 185, 129, 40} : Color{239, 68, 68, 40});
     uiText(won ? "OK" : "X", 576, 160, 24, won ? theme::T_GREEN : theme::T_RED, true, true);
-    uiText(won ? "VICTORY" : "GAME OVER", 576, 232, 30, theme::T_TXT, true, true);
+    uiText(won ? "VICTORY" : "GAME OVER", 576, 232, 30, resultTxt, true, true);
     uiText(won ? ("用 " + std::to_string(steps) + " 步抵达终点").c_str()
               : "熔岩两次，路线重新规划吧",
-           576, 300, 14, theme::T_TXT_2, true);
-    DrawRectangle(396, 346, 360, 1, theme::T_BORDER);
-    uiText("难度", 396, 362, 12, theme::T_TXT_3);
-    uiText(kPresets[diff].label, 396, 394, 16, theme::T_TXT_2);
-    uiText("步数", 576, 362, 12, theme::T_TXT_3);
-    uiText(std::to_string(steps).c_str(), 576, 394, 16, theme::T_TXT_2);
-    uiButton(overlayBtnRect(0), "再玩一次  Space", true, 14, true);
-    uiButton(overlayBtnRect(1), "返回主菜单", false, 13);
+           576, 300, 14, resultTxt2, true);
+    DrawRectangle(396, 346, 360, 1, resultLine);
+    uiText("难度", 396, 362, 12, resultTxt3);
+    uiText(kPresets[diff].label, 396, 394, 16, resultTxt2);
+    uiText("步数", 576, 362, 12, resultTxt3);
+    uiText(std::to_string(steps).c_str(), 576, 394, 16, resultTxt2);
+    // 结算按钮：以深色面板为基准派生同色系按钮（filled 主按钮、描边次按钮）
+    uiButton(overlayBtnRect(0), "再玩一次  Space", true, 14, true, true, resultPanelLt);
+    uiButton(overlayBtnRect(1), "返回主菜单", false, 13, false, true, resultPanelLt);
     const float blink = 0.55f + 0.45f * std::sin(static_cast<float>(time) * 4.0f);
     uiText(won ? "恭喜通关 · 试试更短路线" : "再接再厉 · 绕开熔岩",
-           576, 592, 11, Fade(theme::T_TXT_3, blink), true);
+           576, 592, 11, Fade(resultTxt3, blink), true);
 }
 
 void Game::drawToast() {

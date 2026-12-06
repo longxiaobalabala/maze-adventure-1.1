@@ -40,7 +40,7 @@ constexpr int   WALK_FRAMES    = 3;
 constexpr float HERO_FOOT_DY   = 3.0f;
 
 // 1.2.8 版：背景色渐变时长（切换地图/难度时，背景在两色间平滑过渡）
-constexpr float BG_FADE_SEC = 1.1f;
+constexpr float BG_FADE_SEC = 1.3f;  // 1.2.9：略微延长，字色/卡片过渡更从容
 
 // 1.2.5 版：主菜单地图轮换节奏（1.2.6 停留延长到 5 秒）
 constexpr int   MAPS_PER_DIFF = 5;       // 每个难度的地图数量（maps/<key>_1..5.txt）
