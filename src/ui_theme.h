@@ -68,3 +68,13 @@ void uiDrawMaze(const Maze& m, int x, int y, int cell,
                 const std::vector<std::pair<int, int>>& hint,
                 bool compact = false, float alpha = 1.0f,
                 int heroFacing = 0, int heroFrame = 0);
+
+// 1.3.0：史莱姆绘制（slime.png 4 行 x 3 列、每帧 48x48）
+//   行 = 朝向：0 正面、1 朝左、2 朝右、3 背面；列 = 走路动画 3 帧。
+//   sr/sc = 所在格；facing/frame 朝向与动画帧；
+//   hurtMix 0..1 受伤发红、hopPx 向上跳跃像素、alpha 整体透明度。
+void uiDrawSlime(int x, int y, int cell, int sr, int sc,
+                 int facing, int frame, float hurtMix, float hopPx,
+                 float alpha = 1.0f);
+// 史莱姆死亡白色粒子（按消散进度 0..1 绘制）
+void uiDrawSlimeDeath(int px, int py, float progress);

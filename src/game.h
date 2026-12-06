@@ -33,6 +33,15 @@ private:
     void finish(bool win);
     void runDemo(float dt);
 
+    // ---- 1.3.0：史莱姆机制（仅困难模式）----
+    void initSlime();                       // 重置史莱姆状态（放在地图右上角可走格）
+    void onPlayerMoved(bool intoGrass);     // 玩家成功移动一步后驱动史莱姆
+    void slimeStep();                       // 史莱姆沿最短路径走一步
+    bool slimeNextToward(int tr, int tc, int& nr, int& nc) const;  // 到目标的 BFS 下一格
+    void showNarration(const std::string& text, bool follow,
+                       int px = 0, int py = 0);  // 旁白：跟随玩家或固定在像素点
+    void drawNarration();
+
     // ---- 1.2.5 地图轮换 ----
     void initMapPool();
     void shuffleOrder(int d);
@@ -114,4 +123,32 @@ private:
     std::vector<std::pair<int, int>> playerPath;
     std::string toast;
     float toastTimer = 0.0f;
+
+    // ---- 1.3.0：史莱姆机制（仅困难模式 diff==2）----
+    bool  slimeOn = false;          // 当前难度是否启用史莱姆
+    int   slimeR = 0, slimeC = 0;   // 史莱姆所在格
+    int   slimeFacing = 0;          // 0 正面 1 左 2 右 3 背面
+    int   slimeFrame = 0;           // 走路动画帧 0..2
+    float slimeAnimTimer = 0.0f;
+    bool  slimeAwake = false;       // 玩家已移动 5 格，史莱姆开始追踪
+    int   slimeWakeMoves = 0;       // 已移动的格数（用于唤醒）
+    bool  slimeJustAwakeNarr = false;  // 首次移动旁白是否已播
+    // 丢失目标（玩家进草丛）：0 正常 1 左顾右盼 2 恢复追踪显示！！
+    int   slimeConfused = 0;
+    float slimeConfuseTimer = 0.0f;
+    float slimeAlertTimer = 0.0f;   // 显示 ！！ 的剩余时间
+    // 死亡（掉进岩浆）：hurt 红闪+跳跃 → 白粒子消散
+    bool  slimeDying = false;
+    float slimeDeathTimer = 0.0f;   // 死亡动画计时
+    bool  slimeDead = false;        // 是否已消散完毕
+    int   slimeDeathPx = 0, slimeDeathPy = 0;  // 消散中心像素坐标
+    // 失败原因：0 岩浆 1 史莱姆（用于结算随机文案）
+    int   loseCause = 0;
+    std::string loseLine;           // 结算失败提示词（进入结算时确定，避免重绘跳变）
+
+    // 旁白文字：在玩家/史莱姆附近持续显示 3 秒
+    std::string narration;
+    float narrationTimer = 0.0f;
+    bool  narrationFollow = true;   // true 跟随玩家；false 固定在 px,py
+    int   narrationX = 0, narrationY = 0;
 };

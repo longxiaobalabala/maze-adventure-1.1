@@ -1,6 +1,7 @@
 #include "ui_theme.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <set>
 #include <string>
@@ -45,7 +46,12 @@ const char* const kGlyphs =
     // 1.2.3：从全部界面文案自动收集，覆盖所有汉字与符号，杜绝问号
     "·×—←↑→↓、。「」一三上下不与丛两个中为主之二于互交人仍从以们件价任优会位住体余作佳使依侧保信倍停像元先光免兜入全关内再冒冗净准减出分切划列初删判利到制刻前副加动助势勿区半单卡印即历厉原去参及反取变口句只可史右号合同名后向否吧含启吸周命和哈唯喜回困围固图圆在地场坐块型域基墙增备复外多大失头好如始子字存它完定宫宽密寸对导小少尝就尺局层居屋屏展岩巡左已布希带帧帮常干平并序应底度开弧弯弹强当录形径很得徽心态思性总恭息悬意感慢戏成我或战所手打找技抵拆拉拟拢按挑换据掉排接控描提操收改放散数整文新方旋无时明是显普景晰暗更最有期未本机权杜束条板果某染标栏样格框案档检模横次止正此步母每氛水永汉沙没沿法流浅测消涉深清渲游源溢漂演灰点熔片版物状率玩环理生用由画界留白的盖目直看矩短砖础确碎磨示离种科秒移程空穿窄窗章符第等简算类粗素红纪纳线组细终结绕绘绝统继绩绪续绿缓编缩缺网置翻考者而耗聚胜能腾自致色节英草菜菱落蓝行补被装要覆观规视览觉角计认让设访证试该误说读调谢负败贴走起超越距路跳踩身轨转载较辑输辨边达过返进远述迷迹退适逆选递通速逻道避部配采里重量金钮铺锐错键长门闭问间阔队防阵附除险随隔难集需非面页顶项预题颜风飘飞饰馈高黑默鼠齐！（），：；？"
     // 1.2.5：新标语「以你的想法，选择心仪的地图，开始一段属于你的冒险！」及地图编号说明
-    "以你的想法选择心仪地图开始一段属于你的冒险！地图编号轮换第张共";
+    "以你的想法选择心仪地图开始一段属于你的冒险！地图编号轮换第张共"
+    // 1.3.0：史莱姆机制旁白与结算文案全文（逐个汉字都需进图集，否则显示问号）
+    "五步之后，人畜无害的史莱姆将向你发起冲锋！史莱姆试图在岩浆里游泳..."
+    "你竟然不敌一只史莱姆Σ( ° △ °|||)︴！？？你在与史莱姆的搏斗中不幸牺牲(Ｔ▽Ｔ)"
+    "你试图在岩浆里游泳！！！(╯°Д°)╯ ┻━┻你真的做到了，我们是冠军！｣ ˙⌒˙ )｣"
+    "按下空格开始一段属于你的冒险！史莱姆来袭";
 
 std::vector<int> codepointsOf(const char* text) {
     std::set<int> uniq;
@@ -192,6 +198,9 @@ Texture2D gSkinTex[SK_COUNT]{};
 bool gSkinOk[SK_COUNT] = {};
 Texture2D gHeroTex{};
 bool gHeroOk = false;
+// 1.3.0：史莱姆贴图
+Texture2D gSlimeTex{};
+bool gSlimeOk = false;
 
 void ensureSkins() {
     static bool loaded = false;
@@ -213,6 +222,16 @@ void ensureSkins() {
             gHeroTex = LoadTextureFromImage(img);
             UnloadImage(img);
             gHeroOk = true;
+        }
+    }
+    // 1.3.0：史莱姆贴图
+    const std::string sp = locate("slime.png");
+    if (!sp.empty()) {
+        Image img = LoadImage(sp.c_str());
+        if (img.data != nullptr) {
+            gSlimeTex = LoadTextureFromImage(img);
+            UnloadImage(img);
+            gSlimeOk = true;
         }
     }
 }
@@ -306,4 +325,65 @@ void uiDrawMaze(const Maze& m, int x, int y, int cell,
         }
     }
     (void)compact;
+}
+
+// 1.3.0：史莱姆绘制。slime.png 与人物同规格：144x192 = 4 行 x 3 列、每帧 48x48。
+// 行 0 正面 / 1 朝左 / 2 朝右 / 3 背面；列为走路动画帧。
+void uiDrawSlime(int x, int y, int cell, int sr, int sc,
+                 int facing, int frame, float hurtMix, float hopPx,
+                 float alpha) {
+    ensureSkins();
+    if (sr < 0 || sc < 0 || alpha <= 0.0f) return;
+    const float a = std::max(0.0f, std::min(1.0f, alpha));
+    const float cx = static_cast<float>(x + sc * cell + cell / 2);
+    // 脚底落在格子中央，史莱姆比人物矮一档，光圈略小；跳跃时整体上移 hopPx
+    const float footY = static_cast<float>(y + sr * cell + cell / 2) + 2.0f - hopPx;
+    // 红色透明脚底光圈（两层），受伤时更亮更红
+    DrawEllipse(cx, footY, cell * 0.36f, cell * 0.13f,
+                Fade(Color{239, 68, 68, static_cast<unsigned char>(70 + 60 * hurtMix)}, a));
+    DrawEllipse(cx, footY, cell * 0.23f, cell * 0.08f,
+                Fade(Color{254, 202, 202, static_cast<unsigned char>(110 + 60 * hurtMix)}, a));
+
+    if (!gSlimeOk) {  // 贴图缺失回退：一个红色圆点，保证机制可见
+        DrawCircle(cx, footY - cell * 0.22f, cell * 0.28f,
+                   Fade(Color{56, 189, 248, 255}, a));
+        return;
+    }
+    const int cols = 3;
+    const float fw = static_cast<float>(gSlimeTex.width) / cols;   // 48
+    const float fh = static_cast<float>(gSlimeTex.height) / 4.0f;  // 48
+    const int row = std::max(0, std::min(3, facing));
+    const int col = std::max(0, std::min(cols - 1, frame));
+    const Rectangle src{col * fw, row * fh, fw, fh};
+    // 史莱姆比人物矮：按帧宽等比缩放，高度取贴图的 0.8 倍，脚底对齐 footY
+    const float scale = static_cast<float>(cell) / fh;
+    const float w = fw * scale;
+    const float h = fh * scale * 0.82f;
+    const Rectangle dst{cx - w / 2.0f, footY - h, w, h};
+    Color tint = Fade(WHITE, a);
+    if (hurtMix > 0.0f) {  // 受伤发红：向红色叠加
+        tint = Fade(Color{255,
+                          static_cast<unsigned char>(255 - 160 * hurtMix),
+                          static_cast<unsigned char>(255 - 160 * hurtMix), 255}, a);
+    }
+    DrawTexturePro(gSlimeTex, src, dst, Vector2{0.0f, 0.0f}, 0.0f, tint);
+}
+
+// 1.3.0：史莱姆掉进岩浆后的死亡消散——白色粒子从中心向外飘散并淡出。
+// progress 0..1；用确定性的角度/速度分布，避免每帧闪烁。
+void uiDrawSlimeDeath(int px, int py, float progress) {
+    const float t = std::max(0.0f, std::min(1.0f, progress));
+    if (t >= 1.0f) return;
+    constexpr int N = 18;
+    for (int i = 0; i < N; ++i) {
+        const float ang = 6.2831853f * i / N + i * 0.37f;
+        const float speed = 0.6f + (i % 5) * 0.22f;
+        const float rad = (14.0f + speed * 46.0f) * t;   // 向外扩散
+        const float dx = std::cos(ang) * rad;
+        const float dy = std::sin(ang) * rad - 24.0f * t * t;  // 微微上飘
+        const float sz = 6.0f * (1.0f - t) + 2.0f;
+        const unsigned char al = static_cast<unsigned char>(230 * (1.0f - t));
+        DrawCircle(static_cast<int>(px + dx), static_cast<int>(py + dy), sz,
+                   Color{255, 255, 255, al});
+    }
 }

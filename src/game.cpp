@@ -172,6 +172,40 @@ std::vector<std::pair<int, int>> bfsPath(const Maze& m, int sr, int sc) {
     std::reverse(path.begin(), path.end());
     return path;
 }
+
+// 1.3.0：BFS 最短路径（史莱姆用）——从 (sr,sc) 到任意目标 (tr,tc)，只避墙。
+// 与路径提示同一套逻辑，只是终点改为玩家所在格。
+std::vector<std::pair<int, int>> bfsTo(const Maze& m, int sr, int sc, int tr, int tc) {
+    std::vector<std::pair<int, int>> path;
+    if (sr < 0 || sc < 0 || tr < 0 || tc < 0 ||
+        sr >= m.rows || sc >= m.cols || tr >= m.rows || tc >= m.cols) return path;
+    const int goal = tr * m.cols + tc;
+    const int total = m.rows * m.cols;
+    std::vector<int> pre(total, -2);
+    std::deque<int> q;
+    q.push_back(sr * m.cols + sc);
+    pre[sr * m.cols + sc] = -1;
+    const int dr[4] = {1, -1, 0, 0}, dc[4] = {0, 0, 1, -1};
+    while (!q.empty()) {
+        const int cur = q.front(); q.pop_front();
+        if (cur == goal) break;
+        const int r = cur / m.cols, c = cur % m.cols;
+        for (int k = 0; k < 4; ++k) {
+            const int nr = r + dr[k], nc = c + dc[k];
+            if (nr < 0 || nc < 0 || nr >= m.rows || nc >= m.cols) continue;
+            if (m.cell[nr][nc] == 1) continue;
+            const int ni = nr * m.cols + nc;
+            if (pre[ni] != -2) continue;
+            pre[ni] = cur;
+            q.push_back(ni);
+        }
+    }
+    if (pre[goal] == -2) return path;
+    for (int cur = goal; cur != -1; cur = pre[cur])
+        path.push_back(std::make_pair(cur / m.cols, cur % m.cols));
+    std::reverse(path.begin(), path.end());
+    return path;
+}
 }  // namespace
 
 Game::Game() {
@@ -294,6 +328,40 @@ void Game::showToast(const std::string& msg) {
 
 // ==================== 状态切换 ====================
 
+// 1.3.0：史莱姆初始化——仅困难模式启用，出生在地图右上角最近的可走格。
+void Game::initSlime() {
+    slimeOn = (diff == 2);
+    slimeAwake = false;
+    slimeWakeMoves = 0;
+    slimeJustAwakeNarr = false;
+    slimeConfused = 0;
+    slimeConfuseTimer = 0.0f;
+    slimeAlertTimer = 0.0f;
+    slimeDying = false;
+    slimeDeathTimer = 0.0f;
+    slimeDead = false;
+    slimeFacing = 0;
+    slimeFrame = 0;
+    slimeAnimTimer = 0.0f;
+    loseCause = 0;
+    loseLine.clear();
+    narration.clear();
+    narrationTimer = 0.0f;
+    if (!slimeOn) return;
+    // 从右上角 (0, cols-1) 起，按离右上角距离找最近的可走格
+    int best = -1, bestD = 1 << 30;
+    for (int r = 0; r < maze.rows; ++r) {
+        for (int c = 0; c < maze.cols; ++c) {
+            if (!walkable(maze, r, c)) continue;
+            const int d = r + (maze.cols - 1 - c);  // 曼哈顿距离到右上角
+            if (d < bestD) { bestD = d; best = r * maze.cols + c; }
+        }
+    }
+    if (best < 0) { slimeR = maze.sr; slimeC = maze.sc; return; }
+    slimeR = best / maze.cols;
+    slimeC = best % maze.cols;
+}
+
 void Game::resetRun() {
     pr = maze.sr; pc = maze.sc;
     steps = 0;
@@ -313,6 +381,8 @@ void Game::resetRun() {
     trail.clear();
     playerPath.clear();
     playerPath.push_back(std::make_pair(pr, pc));
+    // 1.3.0：重置时同步重置史莱姆（困难模式启用）
+    initSlime();
 }
 
 void Game::setDiff(int d) {
@@ -347,6 +417,22 @@ void Game::finish(bool win) {
     won = win;
     lost = !win;
     demo = false;
+    // 1.3.0：失败提示词按原因确定（进入结算时锁定，避免重绘跳变）
+    if (!win) {
+        static const char* kSlimeLines[2] = {
+            "你竟然不敌一只史莱姆Σ( ° △ °|||)︴！？？",
+            "你在与史莱姆的搏斗中不幸牺牲(Ｔ▽Ｔ)",
+        };
+        if (loseCause == 1) {
+            // 史莱姆：随机取一条
+            static std::mt19937 rng(static_cast<unsigned int>(std::time(nullptr)) ^
+                                    static_cast<unsigned int>(GetTime() * 1000.0f));
+            loseLine = kSlimeLines[rng() % 2];
+        } else {
+            // 两次踩岩浆
+            loseLine = "你试图在岩浆里游泳！！！(╯°Д°)╯ ┻━┻";
+        }
+    }
     if (win && (bestSteps[diff] == 0 || steps < bestSteps[diff])) {
         bestSteps[diff] = steps;
         showToast("新纪录！最佳 " + std::to_string(steps) + " 步");
@@ -356,6 +442,91 @@ void Game::finish(bool win) {
 void Game::toggleHint() {
     showPath = !showPath;
     showToast(showPath ? "已显示最短路线" : "已关闭路径提示");
+}
+
+// ==================== 1.3.0：史莱姆机制 ====================
+
+bool Game::slimeNextToward(int tr, int tc, int& nr, int& nc) const {
+    const auto path = bfsTo(maze, slimeR, slimeC, tr, tc);
+    if (path.size() < 2) return false;  // 已在目标格或无路
+    nr = path[1].first;
+    nc = path[1].second;
+    return true;
+}
+
+void Game::showNarration(const std::string& text, bool follow, int px, int py) {
+    narration = text;
+    narrationTimer = NARRATION_SEC;
+    narrationFollow = follow;
+    narrationX = px;
+    narrationY = py;
+}
+
+// 史莱姆走一步：沿到玩家的最短路径。每步都重新计算路径（每动一次修正一次）。
+void Game::slimeStep() {
+    int nr = slimeR, nc = slimeC;
+    if (!slimeNextToward(pr, pc, nr, nc)) return;
+    // 朝向：与人物一致（上背面/下正面/左/右）
+    const int dr = nr - slimeR, dc = nc - slimeC;
+    slimeFacing = (dr < 0) ? 3 : (dr > 0) ? 0 : (dc < 0) ? 1 : 2;
+    slimeR = nr; slimeC = nc;
+    slimeFrame = (slimeFrame + 1) % WALK_FRAMES;
+
+    // 走到玩家格 → 相撞判负
+    if (slimeR == pr && slimeC == pc) {
+        loseCause = 1;  // 被史莱姆抓到
+        finish(false);
+        return;
+    }
+    // 走到岩浆格 → 受伤红闪 + 跳跃 + 白粒子消散，然后死亡
+    if (maze.cell[slimeR][slimeC] == 3) {
+        slimeDying = true;
+        slimeDeathTimer = 0.0f;
+        slimeDeathPx = MAZE_X + slimeC * TILE + TILE / 2;
+        slimeDeathPy = MAZE_Y + slimeR * TILE + TILE / 2;
+        showNarration("史莱姆试图在岩浆里游泳...", false,
+                      slimeDeathPx - 130, slimeDeathPy - 70);
+    }
+}
+
+// 玩家成功移动一步后调用：驱动唤醒、追踪、丢失目标、旁白。
+void Game::onPlayerMoved(bool intoGrass) {
+    if (!slimeOn || slimeDead || slimeDying || won || lost) return;
+
+    // 玩家主动走进史莱姆所在格 → 相撞判负
+    if (slimeAwake && pr == slimeR && pc == slimeC) {
+        loseCause = 1;
+        finish(false);
+        return;
+    }
+
+    // 首次移动：在玩家周边播 3 秒旁白提示
+    if (!slimeJustAwakeNarr) {
+        slimeJustAwakeNarr = true;
+        showNarration("五步之后，人畜无害的史莱姆将向你发起冲锋！", true);
+    }
+
+    // 唤醒计数（无论是否已激活都累加，激活后无副作用）
+    if (!slimeAwake) {
+        ++slimeWakeMoves;
+        if (slimeWakeMoves >= SLIME_WAKE_MOVES) slimeAwake = true;
+        return;  // 唤醒前史莱姆不动
+    }
+
+    // 已激活：玩家踏入草丛 → 史莱姆丢失目标，左顾右盼 2 秒
+    if (intoGrass) {
+        slimeConfused = 1;
+        slimeConfuseTimer = SLIME_CONFUSE_SEC;
+        slimeAlertTimer = 0.0f;
+        return;  // 困惑期间不移动
+    }
+
+    // 玩家不在草丛：若处于困惑态则结束困惑、显示 ！！ 后恢复追踪
+    if (slimeConfused == 1) {
+        slimeConfused = 0;
+        slimeAlertTimer = SLIME_ALERT_SEC;
+    }
+    slimeStep();
 }
 
 void Game::tryMove(int dr, int dc) {
@@ -381,10 +552,12 @@ void Game::tryMove(int dr, int dc) {
     if (grass) showToast("草丛减速 +2 步");
     if (v == 3) {
         ++lavaHits;
-        if (lavaHits >= 2) { finish(false); return; }
+        if (lavaHits >= 2) { loseCause = 0; finish(false); return; }
         showToast("踩到熔岩！再踩一次就失败");
     }
     if (pr == maze.er && pc == maze.ec) { finish(true); return; }
+    // 1.3.0：玩家移动成功后驱动史莱姆（唤醒/追踪/丢失目标/相撞判定）
+    onPlayerMoved(grass);
 }
 
 void Game::runDemo(float dt) {
@@ -409,6 +582,7 @@ void Game::runDemo(float dt) {
 
 void Game::update(float dt) {
     if (toastTimer > 0.0f) toastTimer -= dt;
+    if (narrationTimer > 0.0f) narrationTimer -= dt;
 
     // 1.2.5：主菜单地图轮换（停留 5 秒 → 淡出 → 换图 → 淡入），三个难度同时推进
     updateRotation(dt);
@@ -492,6 +666,31 @@ void Game::updatePlay(float dt) {
     if (IsKeyPressed('T')) toggleHint();
     if (IsKeyPressed('R')) { resetRun(); showToast("已回到起点"); }
     if (demo) return;
+
+    // 1.3.0：史莱姆相关计时（困惑左顾右盼、！！提示、死亡消散动画、走路帧）
+    if (slimeOn) {
+        slimeAnimTimer += dt;
+        if (slimeAnimTimer >= WALK_FRAME_SEC) {
+            slimeAnimTimer -= WALK_FRAME_SEC;
+            if (slimeAwake && !slimeDying && !slimeDead && slimeConfused == 0)
+                slimeFrame = (slimeFrame + 1) % WALK_FRAMES;
+        }
+        if (slimeConfused == 1) {
+            slimeConfuseTimer -= dt;
+            if (slimeConfuseTimer <= 0.0f) {
+                slimeConfused = 0;
+                // 2 秒后玩家若已不在草丛 → 显示 ！！ 并恢复追踪
+                const bool onGrass = maze.cell[pr][pc] == 2;
+                if (!onGrass) { slimeAlertTimer = SLIME_ALERT_SEC; }
+                else { slimeConfused = 1; slimeConfuseTimer = SLIME_CONFUSE_SEC; }
+            }
+        }
+        if (slimeAlertTimer > 0.0f) slimeAlertTimer -= dt;
+        if (slimeDying) {
+            slimeDeathTimer += dt;
+            if (slimeDeathTimer >= SLIME_DEATH_SEC) { slimeDying = false; slimeDead = true; }
+        }
+    }
 
     const int dir = heldDir();
     if (dir < 0) { cooldown = 0.0f; return; }
@@ -630,7 +829,8 @@ void Game::drawMenu() {
     // 1.2.8：直接画在背景上的文字按明暗自适应，浅底用深字保证可读
     uiText("迷宫大冒险", 48, 76, 44, inkStrong(bgColor));
     uiText("以你的想法，选择心仪的地图，", 48, 184, 14, inkMid(bgColor));
-    uiText("开始一段属于你的冒险！", 48, 224, 14, inkMid(bgColor));
+    // 1.3.0：标语第二行强调空格启动
+    uiText("按下空格开始一段属于你的冒险！", 48, 224, 14, inkMid(bgColor));
 
     for (int i = 0; i < 3; ++i) {
         const Rectangle r = diffCardRect(i);
@@ -642,14 +842,17 @@ void Game::drawMenu() {
         // 1.2.3：去掉 EASY / MEDIUM / HARD 英文，中文标题上提
         uiText(kPresets[i].label, r.x + 14, r.y + 12, 18,
                cardFg(bgColor, active, hov));
-        // 1.2.3：副标题拆成两行、去掉间隔号（字号 10 防止长文案溢出卡片）
+        // 1.2.3：副标题去掉间隔号；1.3.0：困难新增第三行「史莱姆来袭」
         const std::string sub(kPresets[i].sub);
-        const size_t nl = sub.find('\n');
-        if (nl != std::string::npos) {
-            uiText(sub.substr(0, nl).c_str(), r.x + 12, r.y + 60, 10, cardSub(bgColor));
-            uiText(sub.substr(nl + 1).c_str(), r.x + 12, r.y + 86, 10, cardSub(bgColor));
-        } else {
-            uiText(sub.c_str(), r.x + 12, r.y + 60, 10, cardSub(bgColor));
+        size_t begin = 0;
+        int line = 0;
+        while (begin <= sub.size() && line < 3) {
+            const size_t end = sub.find('\n', begin);
+            const std::string part = sub.substr(begin, end == std::string::npos ? std::string::npos : end - begin);
+            uiText(part.c_str(), r.x + 12, r.y + 58 + line * 22, 10, cardSub(bgColor));
+            ++line;
+            if (end == std::string::npos) break;
+            begin = end + 1;
         }
         if (active) DrawCircle(r.x + r.width - 18, r.y + 18, 4, theme::T_BLUE);
     }
@@ -700,6 +903,37 @@ void Game::drawPlay(float time) {
         const float blink = 0.5f + 0.5f * std::sin(static_cast<float>(time) * 3.0f);
         DrawRectangleLinesEx(Rectangle{MAZE_X - 3, MAZE_Y - 3, TILE * 20 + 6.0f, TILE * 20 + 6.0f}, 3,
                              Fade(theme::T_RED, 0.25f + 0.25f * blink));
+    }
+
+    // 1.3.0：史莱姆（仅困难模式）
+    if (slimeOn && !slimeDead) {
+        float hurt = 0.0f, hop = 0.0f;
+        if (slimeDying) {
+            const float p = std::min(1.0f, slimeDeathTimer / SLIME_DEATH_SEC);
+            hurt = p < 0.45f ? (p / 0.45f) : std::max(0.0f, 1.0f - (p - 0.45f) / 0.25f);
+            // 向上跳一下：前 45% 抬升，之后回落
+            hop = p < 0.45f ? (18.0f * (p / 0.45f)) : (18.0f * std::max(0.0f, 1.0f - (p - 0.45f) / 0.35f));
+        }
+        // 困惑左顾右盼：0.35 秒一轮在左/右/正面间切换，最后回正面
+        int sFace = slimeFacing;
+        if (slimeConfused == 1) {
+            const float phase = std::fmod(SLIME_CONFUSE_SEC - slimeConfuseTimer, 1.05f);
+            sFace = phase < 0.35f ? 1 : (phase < 0.70f ? 2 : 0);
+        }
+        uiDrawSlime(MAZE_X, MAZE_Y, TILE, slimeR, slimeC, sFace, slimeFrame, hurt, hop);
+        // 状态标记：困惑时右上角 ？！；恢复追踪时左上角 ！！
+        const int sx0 = MAZE_X + slimeC * TILE;
+        const int sy0 = MAZE_Y + slimeR * TILE;
+        if (slimeConfused == 1) {
+            uiText("？！", sx0 + TILE - 2, sy0 - 6, 9, Color{255, 210, 90, 255}, true, true);
+        } else if (slimeAlertTimer > 0.0f) {
+            uiText("！！", sx0 + 4, sy0 - 6, 9, Color{239, 68, 68, 255}, true, true);
+        }
+        // 死亡消散白粒子
+        if (slimeDying && slimeDeathTimer > SLIME_DEATH_SEC * 0.35f) {
+            const float dp = (slimeDeathTimer / SLIME_DEATH_SEC - 0.35f) / 0.65f;
+            uiDrawSlimeDeath(slimeDeathPx, slimeDeathPy - 10, dp);
+        }
     }
 
     // 1.2.3：右栏缩窄，为地图腾出空间
@@ -769,6 +1003,7 @@ void Game::drawPlay(float time) {
     for (int i = 0; i < 2; ++i)
         uiButton(actionBtnRect(i), acts[i], i == 0 && showPath, 12, false, true, bgColor);
 
+    drawNarration();
     drawToast();
     if (won || lost) drawResult(time);
     if (showSettings) drawSettings();
@@ -834,9 +1069,12 @@ void Game::drawResult(float time) {
     DrawCircle(576, 160, 28, won ? Color{16, 185, 129, 40} : Color{239, 68, 68, 40});
     uiText(won ? "OK" : "X", 576, 160, 24, won ? theme::T_GREEN : theme::T_RED, true, true);
     uiText(won ? "VICTORY" : "GAME OVER", 576, 232, 30, resultTxt, true, true);
-    uiText(won ? ("用 " + std::to_string(steps) + " 步抵达终点").c_str()
-              : "熔岩两次，路线重新规划吧",
-           576, 300, 14, resultTxt2, true);
+    // 1.3.0：更有人情味的结算文案。
+    // 注：原颜文字「੭ ˙ᗜ˙ )੭」中的 ੭(U+0A6D)、ᗜ(U+15DC) 不在思源黑体字库内，
+    // 会显示成问号，故用字形相近且字体支持的 ｣(举手)、⌒(猫嘴) 替代，神态一致。
+    uiText(won ? "你真的做到了，我们是冠军！｣ ˙⌒˙ )｣"
+              : loseLine.c_str(),
+           576, 300, 12, resultTxt2, true);
     DrawRectangle(396, 346, 360, 1, resultLine);
     uiText("难度", 396, 362, 12, resultTxt3);
     uiText(kPresets[diff].label, 396, 394, 16, resultTxt2);
@@ -848,6 +1086,35 @@ void Game::drawResult(float time) {
     const float blink = 0.55f + 0.45f * std::sin(static_cast<float>(time) * 4.0f);
     uiText(won ? "恭喜通关 · 试试更短路线" : "再接再厉 · 绕开熔岩",
            576, 592, 11, Fade(resultTxt3, blink), true);
+}
+
+// 1.3.0：旁白文字——半透明气泡，跟随玩家或固定在某像素点，持续 3 秒后淡出。
+void Game::drawNarration() {
+    if (narrationTimer <= 0.0f || narration.empty()) return;
+    const float a = std::min(1.0f, narrationTimer / 0.6f);  // 末尾 0.6 秒淡出
+    const int size = 11;
+    const float tw = uiTextWidth(narration.c_str(), size);
+    const float padX = 14.0f, padY = 9.0f;
+    const float w = tw + padX * 2;
+    const float h = size * UI_FONT_SCALE + padY * 2;
+    // 锚点
+    float ax = narrationFollow ? static_cast<float>(MAZE_X + pc * TILE + TILE / 2)
+                               : static_cast<float>(narrationX);
+    float ay = narrationFollow ? static_cast<float>(MAZE_Y + pr * TILE)
+                               : static_cast<float>(narrationY);
+    // 气泡放在锚点上方，clamp 在屏幕内
+    float bx = ax - w / 2.0f;
+    float by = ay - h - 8.0f;
+    bx = std::max(6.0f, std::min(bx, static_cast<float>(WIN_W) - w - 6.0f));
+    by = std::max(6.0f, std::min(by, static_cast<float>(WIN_H) - h - 6.0f));
+    const Rectangle r{bx, by, w, h};
+    uiPanel(r, Fade(Color{15, 23, 42, 235}, a), Fade(Color{59, 130, 246, 200}, a), 10, 1);
+    // 小尖角指向锚点
+    const float tipX = std::max(bx + 12.0f, std::min(ax, bx + w - 12.0f));
+    DrawTriangle(Vector2{tipX - 6, by + h - 1}, Vector2{tipX + 6, by + h - 1},
+                 Vector2{tipX, by + h + 7}, Fade(Color{15, 23, 42, 235}, a));
+    uiText(narration.c_str(), bx + w / 2.0f, by + h / 2.0f, size,
+           Fade(Color{248, 250, 252, 255}, a), true, true);
 }
 
 void Game::drawToast() {

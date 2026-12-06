@@ -47,3 +47,10 @@ constexpr int   MAPS_PER_DIFF = 5;       // 每个难度的地图数量（maps/<
 constexpr float MAP_HOLD_SEC = 5.0f;     // 每张地图停留 5 秒（编号与迷宫共同停留）
 constexpr float MAP_FADE_SEC = 0.5f;     // 编号 + 迷宫淡入淡出渐变时长
 constexpr int   MAP_PREVIEW_CELL = 19;   // 预览区地图格子尺寸（360→380）
+
+// 1.3.0 版：史莱姆机制参数
+constexpr int   SLIME_WAKE_MOVES = 5;    // 玩家移动 5 格后史莱姆开始追踪
+constexpr float NARRATION_SEC = 3.0f;    // 旁白文字持续 3 秒
+constexpr float SLIME_CONFUSE_SEC = 2.0f;// 玩家进草丛后史莱姆左顾右盼 2 秒
+constexpr float SLIME_ALERT_SEC = 1.0f;  // 恢复追踪时 ！！ 显示时长
+constexpr float SLIME_DEATH_SEC = 1.1f;  // 史莱姆掉岩浆死亡动画总时长
