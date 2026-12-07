@@ -78,3 +78,10 @@ void uiDrawSlime(int x, int y, int cell, int sr, int sc,
                  float alpha = 1.0f);
 // 史莱姆死亡白色粒子（按消散进度 0..1 绘制）
 void uiDrawSlimeDeath(int px, int py, float progress);
+
+// 1.3.2：胜利结算颜文字「੭ ˙ᗜ˙ )੭」的自定义绘制。
+// 字库虽在 cmap 中列有 U+0A6D/U+15DC，但实际字形为空（渲染成问号/空白），
+// 故用矢量图元画出「握拳向上鼓劲 + 圆眼 + 大笑嘴」，尺寸与 12 号字相当。
+// cx,cy 为表情中心（逻辑坐标）。
+void uiDrawCheerFace(float cx, float cy, Color c);
+float uiCheerFaceWidth();

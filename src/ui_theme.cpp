@@ -387,3 +387,26 @@ void uiDrawSlimeDeath(int px, int py, float progress) {
                    Color{255, 255, 255, al});
     }
 }
+
+// 1.3.2：胜利颜文字矢量绘制——握拳向上鼓劲 + 圆眼 + 大笑嘴。
+// 尺寸与 12 号字（UI 内部放大 2 倍后为 24px 高）相当，避免 ∪ 符号过于硕大。
+float uiCheerFaceWidth() { return 74.0f; }
+
+void uiDrawCheerFace(float cx, float cy, Color c) {
+    // 左手：拳头 + 竖起的拇指（向右倾一点，像鼓劲）
+    DrawRectangleRounded(Rectangle{cx - 34, cy - 3, 13, 11}, 0.28f, 6, c);
+    DrawRectangleRounded(Rectangle{cx - 30, cy - 11, 5, 10}, 0.40f, 6, c);
+    DrawCircle(cx - 27, cy - 11, 2.4f, c);  // 拇指圆头
+
+    // 圆眼（对应原表情的 ˙ ˙）
+    DrawCircle(cx - 8, cy - 3, 1.8f, c);
+    DrawCircle(cx + 8, cy - 3, 1.8f, c);
+
+    // 大笑嘴：下半圆填充，开口向上、幅度饱满但不夸张
+    DrawCircleSector(Vector2{cx, cy + 1}, 7.5f, 0.0f, 180.0f, 14, c);
+
+    // 右手：镜像的拳头 + 拇指（原表情 )੭）
+    DrawRectangleRounded(Rectangle{cx + 21, cy - 3, 13, 11}, 0.28f, 6, c);
+    DrawRectangleRounded(Rectangle{cx + 25, cy - 11, 5, 10}, 0.40f, 6, c);
+    DrawCircle(cx + 27, cy - 11, 2.4f, c);
+}

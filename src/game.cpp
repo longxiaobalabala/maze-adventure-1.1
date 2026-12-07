@@ -1010,14 +1010,21 @@ void Game::drawResult(float time) {
     DrawCircle(576, 160, 28, won ? Color{16, 185, 129, 40} : Color{239, 68, 68, 40});
     uiText(won ? "OK" : "X", 576, 160, 24, won ? theme::T_GREEN : theme::T_RED, true, true);
     uiText(won ? "VICTORY" : "GAME OVER", 576, 232, 30, resultTxt, true, true);
-    // 1.3.0：更有人情味的结算文案。
-    // 注：原颜文字「੭ ˙ᗜ˙ )੭」中的 ੭(U+0A6D)、ᗜ(U+15DC) 不在思源黑体字库内，
-    // 会显示成问号，故用字形相近且字体支持的角括号(举手)、⌒(猫嘴) 替代。
-    // 1.3.1：笑脸嘴巴方向修正——原 ⌒(∩) 是倒扣的，改成 ∪(U+222A) 才是张嘴笑；
-    // ⌢/⌣ 虽是 Unicode FROWN/SMILE，但当前字库不含这两个字形，会显示问号。
-    uiText(won ? "你真的做到了，我们是冠军！｣ ˙∪˙ )｣"
-              : loseLine.c_str(),
-           576, 300, 12, resultTxt2, true);
+    // 1.3.2：胜利颜文字改为矢量绘制，还原最初想要的「੭ ˙ᗜ˙ )੭」——
+    // 左右握拳向上鼓劲、圆眼、大笑嘴。字库虽列有 U+0A6D/U+15DC 的 cmap，
+    // 但字形是空的，直接用字符会变问号，故在 ui_theme 里画出来。
+    if (won) {
+        const char* line = "你真的做到了，我们是冠军！";
+        const float gap = 8.0f;
+        const float tw = uiTextWidth(line, 12);
+        const float total = tw + gap + uiCheerFaceWidth();
+        const float sx = 576.0f - total / 2.0f;
+        uiText(line, sx, 300, 12, resultTxt2);
+        uiDrawCheerFace(sx + tw + gap + uiCheerFaceWidth() / 2.0f,
+                        311.0f, resultTxt2);
+    } else {
+        uiText(loseLine.c_str(), 576, 300, 12, resultTxt2, true);
+    }
     DrawRectangle(396, 346, 360, 1, resultLine);
     uiText("难度", 396, 362, 12, resultTxt3);
     uiText(kPresets[diff].label, 396, 394, 16, resultTxt2);
