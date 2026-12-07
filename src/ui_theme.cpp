@@ -396,9 +396,12 @@ float uiCheerFaceWidth() { return 74.0f; }
 void uiDrawCheerFace(float cx, float cy, Color c) {
     const float T = 2.0f;  // 线条粗细
 
-    // 左侧「」（手）：竖线在右、底部横脚向左；按参考图约 11px 高、横脚 5px
-    DrawRectangle(cx - 31, cy - 5, T, 11, c);
-    DrawRectangle(cx - 36, cy + 4, 5, T, c);
+    // 1.3.5：两只手做成完全一样的形状（都用原来左手的「」形：竖线在右、横脚向左）。
+    // 左手往右移一点贴近脸；右手照搬左手形状放到右侧；原来的右弧保留。
+    DrawRectangle(cx - 27, cy - 5, T, 11, c);   // 左手竖线（右移 4px）
+    DrawRectangle(cx - 32, cy + 4, 5, T, c);    // 左手横脚
+    DrawRectangle(cx + 32, cy - 5, T, 11, c);   // 右手竖线（与左手同形）
+    DrawRectangle(cx + 27, cy + 4, 5, T, c);    // 右手横脚（与左手同形）
 
     // 圆眼（对应原表情的 ˙ ˙）
     DrawCircle(cx - 8, cy - 3, 1.8f, c);
@@ -407,12 +410,8 @@ void uiDrawCheerFace(float cx, float cy, Color c) {
     // 大笑嘴：下半圆填充，开口向上、幅度饱满但不夸张
     DrawCircleSector(Vector2{cx, cy + 1}, 7.5f, 0.0f, 180.0f, 14, c);
 
-    // 右侧弧线 )：贴着右手的短弧（高度约 12px，与手相称）
+    // 右侧弧线 )：保留原来的短弧（高度约 12px）
     DrawLine(cx + 17, cy - 6, cx + 19, cy - 2, c);
     DrawLine(cx + 19, cy - 2, cx + 19, cy + 2, c);
     DrawLine(cx + 19, cy + 2, cx + 17, cy + 5, c);
-
-    // 右侧手：竖线在左、底部横脚向右，和左侧等高
-    DrawRectangle(cx + 25, cy - 5, T, 11, c);
-    DrawRectangle(cx + 25, cy + 4, 5, T, c);
 }
