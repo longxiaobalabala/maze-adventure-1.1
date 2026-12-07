@@ -388,17 +388,17 @@ void uiDrawSlimeDeath(int px, int py, float progress) {
     }
 }
 
-// 1.3.3：胜利颜文字矢量绘制——保留圆眼与大笑嘴，两侧按参考图换成
-// 左「」、右 )「 的角括号/弧线（不再用拳头）。
-// 尺寸与 12 号字（UI 内部放大 2 倍后为 24px 高）相当，避免符号过于硕大。
+// 1.3.4：胜利颜文字矢量绘制——按参考截图精确收小两侧「手」与右弧：
+// 参考图手的竖线只有约 16px 高（上一版约 31px），右弧短且紧贴右手。
+// 圆眼与下半圆大笑嘴保持不变。
 float uiCheerFaceWidth() { return 74.0f; }
 
 void uiDrawCheerFace(float cx, float cy, Color c) {
-    const float T = 2.4f;  // 线条粗细
+    const float T = 2.0f;  // 线条粗细
 
-    // 左侧「」：竖线在右、底部横脚向左（截图形状）
-    DrawRectangle(cx - 31, cy - 10, T, 21, c);
-    DrawRectangle(cx - 38, cy + 8.5f, 9, T, c);
+    // 左侧「」（手）：竖线在右、底部横脚向左；按参考图约 11px 高、横脚 5px
+    DrawRectangle(cx - 31, cy - 5, T, 11, c);
+    DrawRectangle(cx - 36, cy + 4, 5, T, c);
 
     // 圆眼（对应原表情的 ˙ ˙）
     DrawCircle(cx - 8, cy - 3, 1.8f, c);
@@ -407,12 +407,12 @@ void uiDrawCheerFace(float cx, float cy, Color c) {
     // 大笑嘴：下半圆填充，开口向上、幅度饱满但不夸张
     DrawCircleSector(Vector2{cx, cy + 1}, 7.5f, 0.0f, 180.0f, 14, c);
 
-    // 右侧弧线 )：截图中眼睛与右括号之间的短弧
-    DrawLine(cx + 16, cy - 9, cx + 18.5f, cy - 4, c);
-    DrawLine(cx + 18.5f, cy - 4, cx + 18.5f, cy + 2, c);
-    DrawLine(cx + 18.5f, cy + 2, cx + 16, cy + 9, c);
+    // 右侧弧线 )：贴着右手的短弧（高度约 12px，与手相称）
+    DrawLine(cx + 17, cy - 6, cx + 19, cy - 2, c);
+    DrawLine(cx + 19, cy - 2, cx + 19, cy + 2, c);
+    DrawLine(cx + 19, cy + 2, cx + 17, cy + 5, c);
 
-    // 右侧「：竖线在左、底部横脚向右
-    DrawRectangle(cx + 25, cy - 10, T, 21, c);
-    DrawRectangle(cx + 25, cy + 8.5f, 9, T, c);
+    // 右侧手：竖线在左、底部横脚向右，和左侧等高
+    DrawRectangle(cx + 25, cy - 5, T, 11, c);
+    DrawRectangle(cx + 25, cy + 4, 5, T, c);
 }
