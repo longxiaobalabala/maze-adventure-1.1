@@ -37,7 +37,7 @@ private:
     void initSlime();                       // 重置史莱姆状态（放在地图右上角可走格）
     void onPlayerMoved(bool intoGrass);     // 玩家成功移动一步后驱动史莱姆
     void slimeStep();                       // 史莱姆沿最短路径走一步
-    bool slimeNextToward(int tr, int tc, int& nr, int& nc) const;  // 到目标的 BFS 下一格
+    bool slimeNextToward(int tr, int tc, int& nr, int& nc) const;  // 到目标的 Dijkstra 下一格（1.3.1）
     void showNarration(const std::string& text, bool follow,
                        int px = 0, int py = 0);  // 旁白：跟随玩家或固定在像素点
     void drawNarration();
@@ -130,10 +130,10 @@ private:
     int   slimeFacing = 0;          // 0 正面 1 左 2 右 3 背面
     int   slimeFrame = 0;           // 走路动画帧 0..2
     float slimeAnimTimer = 0.0f;
-    bool  slimeAwake = false;       // 玩家已移动 5 格，史莱姆开始追踪
+    bool  slimeAwake = false;       // 玩家已移动 7 格，史莱姆开始追踪（1.3.1）
     int   slimeWakeMoves = 0;       // 已移动的格数（用于唤醒）
     bool  slimeJustAwakeNarr = false;  // 首次移动旁白是否已播
-    // 丢失目标（玩家进草丛）：0 正常 1 左顾右盼 2 恢复追踪显示！！
+    // 丢失目标（玩家进草丛）：0 正常 1 左顾右盼（1.3.1：满 2.5 秒，玩家动作不可打断）2 恢复追踪显示！！
     int   slimeConfused = 0;
     float slimeConfuseTimer = 0.0f;
     float slimeAlertTimer = 0.0f;   // 显示 ！！ 的剩余时间

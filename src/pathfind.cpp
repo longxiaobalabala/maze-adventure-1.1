@@ -6,7 +6,16 @@
 #include <queue>
 
 PathResult shortestPath(const Maze& m, int sr, int sc) {
+    return shortestPathTo(m, sr, sc, m.er, m.ec);
+}
+
+// 1.3.1：通用 Dijkstra——终点由参数指定（迷宫终点或玩家格），其余逻辑与
+// 原 shortestPath 完全相同；权重沿用 stepCost（普通 1 / 草丛 3 / 熔岩 1000）。
+PathResult shortestPathTo(const Maze& m, int sr, int sc, int tr, int tc) {
     PathResult result;
+    if (sr < 0 || sc < 0 || tr < 0 || tc < 0 ||
+        sr >= m.rows || sc >= m.cols || tr >= m.rows || tc >= m.cols) return result;
+
     const int total = m.rows * m.cols;
     const long long INF = std::numeric_limits<long long>::max() / 4;
 
@@ -15,7 +24,7 @@ PathResult shortestPath(const Maze& m, int sr, int sc) {
 
     auto id = [&](int r, int c) { return r * m.cols + c; };
     const int src = id(sr, sc);
-    const int goal = id(m.er, m.ec);
+    const int goal = id(tr, tc);
 
     using Node = std::pair<long long, int>;   // (距离, 格子编号)
     std::priority_queue<Node, std::vector<Node>, std::greater<Node>> pq;
