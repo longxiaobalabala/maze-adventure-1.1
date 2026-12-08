@@ -8,7 +8,7 @@
 
 int main() {
     // 1.2.8：默认窗口模式 1728×1080（逻辑 1152×720 放大 1.5 倍）；F11 切换全屏
-    InitWindow(PHYS_W, PHYS_H, "迷宫大冒险 Maze Adventure 1.3.7");
+    InitWindow(PHYS_W, PHYS_H, "迷宫大冒险 Maze Adventure 1.3.8");
     SetTargetFPS(60);
 
     Game game;
